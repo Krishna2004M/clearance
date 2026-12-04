@@ -32,7 +32,7 @@ export async function startMockAnthropic(respond) {
     req.on('end', () => {
       const body = JSON.parse(raw || '{}');
       requests.push({ url: req.url, headers: req.headers, body });
-      const r = respond(body, requests.length - 1) || { content: [{ type: 'text', text: '{}' }] };
+      const r = respond(body, requests.length - 1, req.headers) || { content: [{ type: 'text', text: '{}' }] };
       if (r.status) {
         res.writeHead(r.status, { 'content-type': 'application/json', 'retry-after-ms': '1', 'request-id': 'req_mock' });
         return res.end(JSON.stringify({ type: 'error', error: { type: r.errorType || 'api_error', message: r.error || 'mock error' } }));

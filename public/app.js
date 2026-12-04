@@ -395,13 +395,15 @@ function viewGenerate(initial, force, rerunSlug = '') {
   $app.innerHTML = `
     <div class="gen">
       <h1>Generate a guide for any app</h1>
-      <p class="lede">An agent reads the provider's official docs, probes its OAuth endpoints, checks every source it cites, and writes a guide you can share. It takes about 2 minutes. Works for apps outside the library too.</p>
-      <div class="keybox">
-        <label for="apikey"><b>Your API key</b> <span class="muted small" id="keyopt"></span> <span class="muted small">Anthropic (<code>sk-ant-…</code>), OpenAI (<code>sk-…</code>) or OpenRouter (<code>sk-or-…</code>)</span></label>
+      <p class="lede">Type a company or app name, or paste its website. The agent finds its OAuth docs, probes its endpoints, checks every source it cites, and writes a guide you can share. It takes about 2 minutes and works for apps outside the library too.</p>
+      <div class="search" id="gsearch" style="margin:0 0 14px;max-width:none"><div class="search-box">${ICON.search}<input value="${esc(initial)}" placeholder="Company name or website, e.g. Calendly or https://www.zoho.com/crm" aria-label="Company name or website" autocomplete="off"/><button class="btn primary">${ICON.spark} Generate</button></div></div>
+      <details class="keybox" id="keybox">
+        <summary><b>Use your own API key</b> <span class="muted small" id="keyopt">(optional)</span></summary>
+        <p class="keyalert" id="keyalert" role="alert" hidden></p>
+        <label for="apikey" class="muted small">Anthropic (<code>sk-ant-…</code>), OpenAI (<code>sk-…</code>) or OpenRouter (<code>sk-or-…</code>)</label>
         <div class="key-row"><input type="password" id="apikey" placeholder="sk-…" autocomplete="off" spellcheck="false" /><label class="remember small"><input type="checkbox" id="remember" /> Remember in this browser</label></div>
-        <p class="small muted" id="keynote">Used only for this run: sent to this server over HTTPS, then to the model provider. Never stored on the server or written into guides. <span id="runnote">An Anthropic key runs Claude Opus 5.5; an OpenAI or OpenRouter key runs GPT-5.5. Both use web search.</span></p>
-      </div>
-      <div class="search" id="gsearch" style="margin:0;max-width:none"><div class="search-box">${ICON.search}<input value="${esc(initial)}" placeholder="App name or website, e.g. Calendly or https://www.zoho.com/crm" aria-label="App name or website" autocomplete="off"/><button class="btn primary">${ICON.spark} Generate</button></div></div>
+        <p class="small muted"><span id="keynote"></span> Your key is used only for this run: sent to this server over HTTPS, then to the model provider. It's never stored on the server or written into guides. An Anthropic key runs Claude Opus 5.5; an OpenAI or OpenRouter key runs GPT-5.5.</p>
+      </details>
       <div id="run"></div>
     </div>`;
   const KEY_STORE = 'clearance.apikey';
@@ -410,14 +412,27 @@ function viewGenerate(initial, force, rerunSlug = '') {
   keyInput.value = store.get(KEY_STORE, '') || (() => { try { return sessionStorage.getItem(KEY_STORE) || ''; } catch { return ''; } })();
   remember.checked = !!store.get(KEY_STORE, '');
   remember.onchange = () => (remember.checked ? keyInput.value && store.set(KEY_STORE, keyInput.value.trim()) : (() => { try { localStorage.removeItem(KEY_STORE); } catch {} })());
-  let serverHasKey = false;
+  // Three cases: the demo key works (own key optional), the demo has no key, or the demo key
+  // stopped working (out of credits, rejected, rate-limited). In the last two, ask for the visitor's key.
+  const keybox = document.getElementById('keybox');
+  const keyalert = document.getElementById('keyalert');
+  let serverReady = false;
+  const askForKey = (message, focus = true) => {
+    keybox.open = true;
+    keybox.classList.add('attention');
+    document.getElementById('keyopt').textContent = '(needed to generate)';
+    document.getElementById('keynote').textContent = '';
+    keyalert.textContent = message;
+    keyalert.hidden = false;
+    if (focus) { keybox.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); keyInput.focus(); }
+  };
+  if (keyInput.value) keybox.open = true;
   // Wait for the config before an auto-started run, or a server-key demo would ask for a key.
   const configReady = CONFIG.then((c) => {
-    serverHasKey = c.server_key;
-    if (!serverHasKey) return;
-    document.getElementById('keyopt').textContent = '(optional)';
+    serverReady = !!(c.server_key && c.server_key_ok !== false);
     const model = c.provider === 'anthropic' ? 'Claude Opus 5.5' : 'GPT-5.5';
-    document.getElementById('keynote').textContent = `Optional: this demo runs on its own key (${model}, ${c.server_runs_per_ip_hour} free runs per hour per visitor). Paste your own key to skip that limit; it is used for this run only and never stored.`;
+    if (serverReady) document.getElementById('keynote').textContent = `This demo runs on its own key (${model}, ${c.server_runs_per_ip_hour} free runs per hour per visitor). Add yours to skip that limit.`;
+    else askForKey(c.server_key ? "This demo's API key isn't available right now. Paste your own key to generate a guide." : 'This demo has no API key of its own. Paste your own key to generate a guide.', false);
   }).catch(() => {});
   const input = $app.querySelector('#gsearch input');
   const start = (app, f = false, slugOverride = '') => {
@@ -467,12 +482,13 @@ function viewGenerate(initial, force, rerunSlug = '') {
     function finish() { clearInterval(beat); clearInterval(tick); }
     const key = keyInput.value.trim();
     if (key) { try { sessionStorage.setItem(KEY_STORE, key); } catch {} if (remember.checked) store.set(KEY_STORE, key); }
-    if (!key && !serverHasKey) {
+    if (!key && !serverReady) {
       finish();
-      row('✖', 'Paste an Anthropic, OpenAI or OpenRouter API key above to run the agent.', 'err');
-      keyInput.focus();
+      row('✖', 'Add your own Anthropic, OpenAI or OpenRouter API key to run the agent.', 'err');
+      askForKey(keyalert.textContent || 'Paste your own API key to generate this guide.');
       return;
     }
+    if (key) { keyalert.hidden = true; keybox.classList.remove('attention'); }
     const es = streamEvents('/api/generate', { app, force: !!f, slug: slug || undefined, key: key || undefined }, (e) => onEvent(e), () => {
       finish();
       row('✖', 'Connection lost. The agent may still be finishing. Check the library in a minute.', 'err');
@@ -482,7 +498,7 @@ function viewGenerate(initial, force, rerunSlug = '') {
       lastEvent = Date.now();
       if (['done', 'error', 'exists'].includes(e.type)) finish();
       const host = (u) => { try { const x = new URL(u); return x.host + x.pathname; } catch { return u; } };
-      if (e.type === 'start') row('▶', `Starting agent for <b>${esc(e.app)}</b>`, 'stage-row');
+      if (e.type === 'start') row('▶', `Starting agent for <b>${esc(e.app)}</b> on ${key ? 'your API key' : "this demo's API key"}`, 'stage-row');
       else if (e.type === 'exists') {
         es.close();
         runEl.innerHTML = `<div class="panel" style="margin-top:18px"><h2>A guide for this app already exists</h2><p class="panel-sub">Open it, or run the agent again for fresh results.</p><a class="btn primary" href="/guide/${esc(e.slug)}" data-link>Open guide</a> <button class="btn" id="again">${ICON.redo} Re-run agent</button></div>`;
@@ -503,6 +519,9 @@ function viewGenerate(initial, force, rerunSlug = '') {
         es.close();
         row('✖', esc(e.message), 'err');
         document.querySelectorAll('.stage.active').forEach((el) => (el.className = 'stage'));
+        // The demo key is out (credits, rejected, rate-limited or capped): later runs need the visitor's key.
+        if (e.need_key) { serverReady = false; askForKey(e.message); }
+        else if (e.key_error) askForKey(e.message);
       }
       const c = document.getElementById('counts');
       if (c) c.textContent = `${counts.search} searches · ${counts.read} pages · ${counts.probe} probes`;

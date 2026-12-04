@@ -88,13 +88,27 @@ const inflight = new Map(); // slug -> { events: [], clients: Set<res> }
 const clientIp = (req) => String(req.headers['x-vercel-forwarded-for'] || req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || 'unknown';
 // Keys look like sk-…, sk-ant-…, sk-or-…; anything else is a paste mistake, not a key to send upstream.
 const KEY_RE = /^sk-[A-Za-z0-9_-]{16,}$/;
+
+// The demo's own key can stop working (out of credits, revoked, rate-limited). When a run on it
+// fails for one of those reasons, park it for a while so the page asks visitors for their own key
+// up front instead of letting each of them wait for the same failure.
+let serverKeyDown = null; // { reason: 'auth' | 'credits' | 'rate', until }
+const PARK_MS = { auth: 30 * 60_000, credits: 30 * 60_000, rate: 2 * 60_000 };
+const serverKeyOk = () => !!config.llm && !(serverKeyDown && serverKeyDown.until > Date.now());
+const OWN_KEY = 'Add your own Anthropic, OpenAI or OpenRouter API key and press Generate to run it now.';
+function needKeyMessage(reason) {
+  if (reason === 'credits') return `This demo's API key is out of credits. ${OWN_KEY}`;
+  if (reason === 'auth') return `This demo's API key isn't working right now. ${OWN_KEY}`;
+  if (reason === 'rate') return `This demo's API key is busy (rate-limited). ${OWN_KEY} Or try again in a couple of minutes.`;
+  return `This demo has no API key of its own. ${OWN_KEY}`;
+}
 // Runs on the server's key get a tight per-IP limit and a global daily cap (shared across
 // instances when KV is configured). A visitor's own key only gets the looser per-IP limit.
 async function limitMessage(ip, serverKey) {
   const hour = Math.floor(Date.now() / 3600_000);
   if (serverKey) {
-    if ((await bump(`srv-ip:${ip}:${hour}`, 3600)) > config.serverRunsPerIpHour) return `You've used this demo's ${config.serverRunsPerIpHour} free runs for the hour. Paste your own API key to keep going.`;
-    if ((await bump(`srv-day:${new Date().toISOString().slice(0, 10)}`, 86400)) > config.serverRunsPerDay) return "Today's free demo runs are used up. Paste your own API key to run the agent now.";
+    if ((await bump(`srv-ip:${ip}:${hour}`, 3600)) > config.serverRunsPerIpHour) return `You've used this demo's ${config.serverRunsPerIpHour} free runs for the hour. ${OWN_KEY}`;
+    if ((await bump(`srv-day:${new Date().toISOString().slice(0, 10)}`, 86400)) > config.serverRunsPerDay) return `Today's free demo runs are used up. ${OWN_KEY}`;
     return null;
   }
   if ((await bump(`ip:${ip}:${hour}`, 3600)) > Number(process.env.GEN_PER_HOUR || 20)) return 'Hourly generation limit reached for this demo.';
@@ -108,7 +122,7 @@ async function handleGenerate(req, res, url) {
   const app = String(body.app || url.searchParams.get('app') || '').trim().slice(0, 120);
   const force = body.force === true || url.searchParams.get('force') === '1';
   const ownLlm = llmFromKey(body.key);
-  const llm = ownLlm || config.llm;
+  const llm = ownLlm || (serverKeyOk() ? config.llm : null);
   if (!app) return json(res, 400, { error: 'Enter an app name or website.' });
   if (ownLlm && !KEY_RE.test(ownLlm.apiKey)) return json(res, 400, { error: "That doesn't look like an API key. Anthropic keys start with sk-ant-, OpenAI keys with sk-, OpenRouter keys with sk-or-." });
   // A re-run from a guide page passes its slug, so it replaces that guide rather than
@@ -141,12 +155,12 @@ async function handleGenerate(req, res, url) {
     run.clients.add(res);
     return run.promise.finally(stop);
   }
-  const fail = (message) => {
-    sse(res, { type: 'error', message });
+  const fail = (message, extra = {}) => {
+    sse(res, { type: 'error', message, ...extra });
     stop();
     res.end();
   };
-  if (!llm) return fail('No API key. Paste an Anthropic, OpenAI or OpenRouter key above to run the agent.');
+  if (!llm) return fail(needKeyMessage(config.llm ? serverKeyDown?.reason : null), { need_key: true });
   if (inflight.size >= config.maxConcurrentGenerations) return fail('The agent is busy with other guides. Try again in a minute.');
 
   // Reserve the run before any await, so a second request for the same app that arrives
@@ -167,7 +181,7 @@ async function handleGenerate(req, res, url) {
   };
   const limited = await limitMessage(clientIp(req), !ownLlm);
   if (limited) {
-    emit({ type: 'error', message: limited });
+    emit({ type: 'error', message: limited, need_key: !ownLlm });
     close();
     return run.promise;
   }
@@ -184,7 +198,15 @@ async function handleGenerate(req, res, url) {
       // Ship the guide with the event: on serverless hosts the next request may hit another instance.
       emit({ type: 'done', slug: doc.slug, seconds: doc.generation_seconds, guide: doc, markdown: toMarkdown(doc) });
     })
-    .catch((e) => emit({ type: 'error', message: e.message }))
+    .catch((e) => {
+      if (!e.keyProblem) return emit({ type: 'error', message: e.message });
+      // The visitor's own key failed: say so and point at the key field.
+      if (ownLlm) return emit({ type: 'error', message: `Your API key didn't work: ${e.message}`, key_error: true });
+      // The demo's key failed: park it and ask for the visitor's key.
+      serverKeyDown = { reason: e.keyProblem, until: Date.now() + PARK_MS[e.keyProblem] };
+      console.error(`server key parked (${e.keyProblem}): ${e.message}`);
+      emit({ type: 'error', message: needKeyMessage(e.keyProblem), need_key: true });
+    })
     .finally(close);
   return run.promise;
 }
@@ -201,7 +223,7 @@ export async function handler(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
   try {
-    if (p === '/api/config') return json(res, 200, { server_key: !!config.llm, provider: config.llm?.provider || null, server_runs_per_ip_hour: config.llm ? config.serverRunsPerIpHour : null, persistent: persistent() });
+    if (p === '/api/config') return json(res, 200, { server_key: !!config.llm, provider: config.llm?.provider || null, server_runs_per_ip_hour: config.llm ? config.serverRunsPerIpHour : null, server_key_ok: serverKeyOk(), persistent: persistent() });
     if (p === '/api/guides') {
       const managed = catalog.filter((t) => t.managed).length;
       return json(res, 200, { guides: await listGuides(), catalog: { oauth_apps: catalog.length, managed, byo: catalog.length - managed } });

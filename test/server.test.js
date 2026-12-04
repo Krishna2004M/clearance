@@ -39,10 +39,17 @@ function startMockKv() {
 
 let claude, kv, app, base;
 let writerCalls = 0;
+// Which key the mock should fail: 'server-credits' (demo key out of credits) or 'visitor-auth' (visitor's key rejected).
+let keyFault = null;
+const SERVER_KEY = 'sk-ant-server-test-000000000000';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'clearance-test-'));
 
 before(async () => {
-  claude = await startMockAnthropic((body) => {
+  claude = await startMockAnthropic((body, n, headers) => {
+    const sentKey = headers['x-api-key'] || String(headers.authorization || '').replace(/^Bearer /, '');
+    const onServerKey = sentKey === SERVER_KEY;
+    if (keyFault === 'server-credits' && onServerKey) return { status: 400, errorType: 'invalid_request_error', error: 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.' };
+    if (keyFault === 'visitor-auth' && !onServerKey) return { status: 401, errorType: 'authentication_error', error: 'invalid x-api-key' };
     if (/senior developer-experience writer/.test(body.system || '')) {
       writerCalls++;
       return { content: [text(GUIDE)] };
@@ -54,7 +61,7 @@ before(async () => {
   kv = await startMockKv();
   Object.assign(process.env, {
     CLEARANCE_NO_DOTENV: '1',
-    ANTHROPIC_API_KEY: 'sk-ant-server-test-000000000000',
+    ANTHROPIC_API_KEY: SERVER_KEY,
     ANTHROPIC_BASE_URL: claude.url,
     GENERATED_DIR: tmp,
     KV_REST_API_URL: kv.url,
@@ -86,7 +93,7 @@ async function generate(body, ip = '203.0.113.1') {
 
 test('config reports the server key and persistent storage', async () => {
   const c = await (await fetch(`${base}/api/config`)).json();
-  assert.deepEqual(c, { server_key: true, provider: 'anthropic', server_runs_per_ip_hour: 2, persistent: true });
+  assert.deepEqual(c, { server_key: true, provider: 'anthropic', server_runs_per_ip_hour: 2, server_key_ok: true, persistent: true });
 });
 
 test('input validation: empty app, junk key', async () => {
@@ -146,6 +153,7 @@ test('the per-visitor hourly limit applies to the server key only', async () => 
   assert.equal((await generate({ app: 'Alpha Two', force: true }, ip)).last.type, 'done');
   const third = await generate({ app: 'Alpha Three', force: true }, ip);
   assert.match(third.last.message, /free runs for the hour/);
+  assert.equal(third.last.need_key, true, 'the page should ask for the visitor key');
   // the same visitor with their own key is not blocked by the server-key limit
   const own = await generate({ app: 'Alpha Three', force: true, key: 'sk-ant-visitor-0000000000000000' }, ip);
   assert.equal(own.last.type, 'done');
@@ -165,4 +173,40 @@ test('unknown routes and guides return 404s, not crashes', async () => {
   assert.equal((await fetch(`${base}/api/guides/..%2F..%2Fetc`)).status, 404);
   assert.equal((await fetch(`${base}/api/whatever`)).status, 404);
   assert.equal((await fetch(`${base}/guide/anything`)).status, 200); // SPA route
+});
+
+test('when the demo key runs out of credits, the page is told to ask for the visitor key', async () => {
+  for (const k of [...kv.data.keys()]) if (k.includes(':count:')) kv.data.delete(k); // fresh spend counters
+  keyFault = 'server-credits';
+  try {
+    // 1. A run on the demo key fails with a clear "use your own key" message.
+    const r = await generate({ app: 'Credit Check', force: true }, '198.51.100.1');
+    assert.equal(r.last.type, 'error');
+    assert.equal(r.last.need_key, true);
+    assert.match(r.last.message, /out of credits.*Add your own/);
+    // 2. The demo key is parked: config says so, and keyless runs are refused before any model call.
+    assert.equal((await (await fetch(`${base}/api/config`)).json()).server_key_ok, false);
+    const calls = claude.requests.length;
+    const again = await generate({ app: 'Credit Check Two', force: true }, '198.51.100.2');
+    assert.equal(again.last.need_key, true);
+    assert.equal(claude.requests.length, calls, 'no model call on a parked key');
+    // 3. The visitor's own key still runs the agent.
+    const own = await generate({ app: 'Credit Check Two', force: true, key: 'sk-ant-visitor-0000000000000000' }, '198.51.100.2');
+    assert.equal(own.last.type, 'done');
+  } finally {
+    keyFault = null;
+  }
+});
+
+test("a visitor key that the provider rejects is reported as the visitor's key problem", async () => {
+  keyFault = 'visitor-auth';
+  try {
+    const r = await generate({ app: 'Bad Visitor Key', force: true, key: 'sk-ant-visitor-bad-000000000000' }, '198.51.100.3');
+    assert.equal(r.last.type, 'error');
+    assert.equal(r.last.key_error, true);
+    assert.equal(r.last.need_key, undefined);
+    assert.match(r.last.message, /Your API key didn't work: Anthropic rejected the API key/);
+  } finally {
+    keyFault = null;
+  }
 });
