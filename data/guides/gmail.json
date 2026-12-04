@@ -801,7 +801,7 @@
     "max": 15,
     "level": 5,
     "label": "Very hard",
-    "blurb": "Partnerships, audits or approvals that can take months.",
+    "blurb": "Several gates stack up: restricted-scope reviews, security audits, partner programs or long approval queues.",
     "breakdown": [
       {
         "key": "production_review",
@@ -851,6 +851,7 @@
     "level": "high",
     "supported_pct": 100,
     "official_sources": 8,
+    "key_inferred": [],
     "tested": 4,
     "sourced": 49,
     "inferred": 0,

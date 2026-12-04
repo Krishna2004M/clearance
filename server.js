@@ -8,47 +8,14 @@ import { llmFromKey } from './lib/llm.js';
 import { toMarkdown } from './lib/markdown.js';
 import { catalog, findToolkit, slugify } from './lib/catalog.js';
 import { RUBRIC, LEVELS, FACTOR_LABELS } from './lib/score.js';
+import { getGuide, putGuide, allGuides, bump, kvEnabled } from './lib/store.js';
 
 const PUBLIC = path.join(ROOT, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon' };
 const SPA_ROUTES = [/^\/$/, /^\/guide\/[a-z0-9-]+\/?$/, /^\/generate\/?$/, /^\/how-it-works\/?$/];
-const DIRS = [...new Set([config.generatedDir, config.libraryDir])]; // generated first: a re-run overrides the library copy
-// On serverless hosts data/guides isn't on disk; use the bundled copy (scripts/bundle-data.js).
-const BUNDLED = fs.existsSync(config.libraryDir) ? null : (await import('./lib/data.generated.js')).library;
-
-function loadGuide(slug) {
-  if (!/^[a-z0-9-]+$/.test(slug)) return null;
-  for (const d of DIRS) {
-    const f = path.join(d, `${slug}.json`);
-    if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, 'utf8'));
-  }
-  return BUNDLED?.[slug] || null;
-}
-
-function saveGuide(doc) {
-  fs.mkdirSync(config.generatedDir, { recursive: true });
-  fs.writeFileSync(path.join(config.generatedDir, `${doc.slug}.json`), JSON.stringify(doc, null, 2));
-}
-
-function allGuideDocs() {
-  const docs = new Map();
-  for (const d of DIRS) {
-    if (!fs.existsSync(d)) continue;
-    for (const f of fs.readdirSync(d).filter((x) => x.endsWith('.json'))) {
-      const slug = f.slice(0, -5);
-      if (docs.has(slug)) continue;
-      try {
-        docs.set(slug, JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')));
-      } catch {}
-    }
-  }
-  for (const [slug, g] of Object.entries(BUNDLED || {})) if (!docs.has(slug)) docs.set(slug, g);
-  return docs;
-}
-
-function listGuides() {
+async function listGuides() {
   const seen = new Map();
-  for (const [slug, g] of allGuideDocs()) {
+  for (const [slug, g] of await allGuides()) {
     {
       try {
         seen.set(slug, {
@@ -113,14 +80,22 @@ function readBody(req, limit = 4096) {
 
 // ---- Live generation: one run per slug, any number of viewers ----
 const inflight = new Map(); // slug -> { events: [], clients: Set<res> }
-const ipHits = new Map();
-function rateLimited(ip) {
-  const now = Date.now();
-  const hits = (ipHits.get(ip) || []).filter((t) => now - t < 3600_000);
-  ipHits.set(ip, hits);
-  if (hits.length >= Number(process.env.GEN_PER_HOUR || 20)) return true;
-  hits.push(now);
-  return false;
+// On Vercel the platform sets these headers itself; elsewhere x-forwarded-for can be spoofed,
+// which is why the daily cap (not per-IP) is the real spend backstop.
+const clientIp = (req) => String(req.headers['x-vercel-forwarded-for'] || req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || 'unknown';
+// Keys look like sk-…, sk-ant-…, sk-or-…; anything else is a paste mistake, not a key to send upstream.
+const KEY_RE = /^sk-[A-Za-z0-9_-]{16,}$/;
+// Runs on the server's key get a tight per-IP limit and a global daily cap (shared across
+// instances when KV is configured). A visitor's own key only gets the looser per-IP limit.
+async function limitMessage(ip, serverKey) {
+  const hour = Math.floor(Date.now() / 3600_000);
+  if (serverKey) {
+    if ((await bump(`srv-ip:${ip}:${hour}`, 3600)) > config.serverRunsPerIpHour) return `You've used this demo's ${config.serverRunsPerIpHour} free runs for the hour. Paste your own API key to keep going.`;
+    if ((await bump(`srv-day:${new Date().toISOString().slice(0, 10)}`, 86400)) > config.serverRunsPerDay) return "Today's free demo runs are used up. Paste your own API key to run the agent now.";
+    return null;
+  }
+  if ((await bump(`ip:${ip}:${hour}`, 3600)) > Number(process.env.GEN_PER_HOUR || 20)) return 'Hourly generation limit reached for this demo.';
+  return null;
 }
 const sse = (res, event) => res.write(`data: ${JSON.stringify(event)}\n\n`);
 
@@ -129,25 +104,35 @@ async function handleGenerate(req, res, url) {
   const body = req.method === 'POST' ? await readBody(req) : {};
   const app = String(body.app || url.searchParams.get('app') || '').trim().slice(0, 120);
   const force = body.force === true || url.searchParams.get('force') === '1';
-  const llm = llmFromKey(body.key) || config.llm;
-  if (!app) return json(res, 400, { error: 'Missing app' });
+  const ownLlm = llmFromKey(body.key);
+  const llm = ownLlm || config.llm;
+  if (!app) return json(res, 400, { error: 'Enter an app name or website.' });
+  if (ownLlm && !KEY_RE.test(ownLlm.apiKey)) return json(res, 400, { error: "That doesn't look like an API key. Anthropic keys start with sk-ant-, OpenAI keys with sk-, OpenRouter keys with sk-or-." });
+  // A re-run from a guide page passes its slug, so it replaces that guide rather than
+  // creating a second one under whatever slug the app name maps to.
+  const wanted = String(body.slug || url.searchParams.get('slug') || '');
   const toolkit = findToolkit(app);
-  const slug = toolkit?.slug || slugify(app);
+  // Input with no Latin letters or digits (e.g. a name in another script) slugifies to the
+  // placeholder "app"; let the agent name the guide from the product it finds instead.
+  const derived = slugify(app);
+  const generic = derived === 'app' && !/^app$/i.test(app);
+  const slug = force && wanted && (await getGuide(wanted)) ? wanted : toolkit?.slug || (generic ? null : derived);
+  const runKey = slug || `input:${app.toLowerCase()}`;
 
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
   const ping = setInterval(() => res.write(': ping\n\n'), 15000);
   const stop = () => clearInterval(ping);
   req.on('close', () => {
     stop();
-    inflight.get(slug)?.clients.delete(res);
+    inflight.get(runKey)?.clients.delete(res);
   });
 
-  if (!force && loadGuide(slug)) {
+  if (!force && slug && (await getGuide(slug))) {
     sse(res, { type: 'exists', slug });
     stop();
     return res.end();
   }
-  let run = inflight.get(slug);
+  let run = inflight.get(runKey);
   if (run) {
     run.events.forEach((e) => sse(res, e));
     run.clients.add(res);
@@ -158,35 +143,46 @@ async function handleGenerate(req, res, url) {
     stop();
     res.end();
   };
-  if (!llm) return fail('No API key. Paste your OpenAI or OpenRouter key above to run the agent.');
+  if (!llm) return fail('No API key. Paste an Anthropic, OpenAI or OpenRouter key above to run the agent.');
   if (inflight.size >= config.maxConcurrentGenerations) return fail('The agent is busy with other guides. Try again in a minute.');
-  if (rateLimited(req.headers['x-forwarded-for']?.split(',')[0] || req.socket.remoteAddress)) return fail('Hourly generation limit reached for this demo.');
 
-  run = { events: [], clients: new Set([res]) };
-  inflight.set(slug, run);
+  // Reserve the run before any await, so a second request for the same app that arrives
+  // while the limits are checked joins this run instead of starting (and paying for) another.
+  let finish;
+  run = { events: [], clients: new Set([res]), promise: new Promise((r) => (finish = r)) };
+  inflight.set(runKey, run);
   const emit = (e) => {
     const ev = { ...e, t: Date.now() };
     run.events.push(ev);
     for (const c of run.clients) sse(c, ev);
   };
+  const close = () => {
+    inflight.delete(runKey);
+    stop();
+    for (const c of run.clients) c.end();
+    finish();
+  };
+  const limited = await limitMessage(clientIp(req), !ownLlm);
+  if (limited) {
+    emit({ type: 'error', message: limited });
+    close();
+    return run.promise;
+  }
+
   emit({ type: 'start', slug, app });
-  run.promise = generateGuide(app, emit, { slug, llm })
-    .then((doc) => {
+  generateGuide(app, emit, { slug: slug || undefined, llm })
+    .then(async (doc) => {
       doc.origin = 'generated';
       try {
-        saveGuide(doc);
+        await putGuide(doc);
       } catch (e) {
         console.error('save failed', e.message);
       }
       // Ship the guide with the event: on serverless hosts the next request may hit another instance.
-      emit({ type: 'done', slug, seconds: doc.generation_seconds, guide: doc, markdown: toMarkdown(doc) });
+      emit({ type: 'done', slug: doc.slug, seconds: doc.generation_seconds, guide: doc, markdown: toMarkdown(doc) });
     })
     .catch((e) => emit({ type: 'error', message: e.message }))
-    .finally(() => {
-      inflight.delete(slug);
-      stop();
-      for (const c of run.clients) c.end();
-    });
+    .finally(close);
   return run.promise;
 }
 
@@ -202,23 +198,26 @@ export async function handler(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
   try {
-    if (p === '/api/config') return json(res, 200, { server_key: !!config.llm, provider: config.llm?.provider || null });
-    if (p === '/api/guides') return json(res, 200, { guides: listGuides(), catalog: { oauth_apps: catalog.length, managed: catalog.filter((t) => t.managed).length } });
+    if (p === '/api/config') return json(res, 200, { server_key: !!config.llm, provider: config.llm?.provider || null, server_runs_per_ip_hour: config.llm ? config.serverRunsPerIpHour : null, persistent: kvEnabled || !config.onVercel });
+    if (p === '/api/guides') {
+      const managed = catalog.filter((t) => t.managed).length;
+      return json(res, 200, { guides: await listGuides(), catalog: { oauth_apps: catalog.length, managed, byo: catalog.length - managed } });
+    }
     let m = p.match(/^\/api\/guides\/([a-z0-9-]+)\.md$/);
     if (m) {
-      const g = loadGuide(m[1]);
+      const g = await getGuide(m[1]);
       if (!g) return json(res, 404, { error: 'Guide not found' });
       res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'Content-Disposition': `inline; filename="${g.slug}-oauth-guide.md"` });
       return res.end(toMarkdown(g, `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host}`));
     }
     m = p.match(/^\/api\/guides\/([a-z0-9-]+)$/);
     if (m) {
-      const g = loadGuide(m[1]);
+      const g = await getGuide(m[1]);
       return g ? json(res, 200, g) : json(res, 404, { error: 'Guide not found' });
     }
     if (p === '/api/catalog') {
       const q = (url.searchParams.get('q') || '').toLowerCase().trim();
-      const have = new Set(listGuides().map((g) => g.slug));
+      const have = new Set((await listGuides()).map((g) => g.slug));
       const hits = q ? catalog.filter((t) => t.name.toLowerCase().includes(q) || t.slug.includes(q)).sort((a, b) => (a.name.toLowerCase().startsWith(q) ? -1 : 0) - (b.name.toLowerCase().startsWith(q) ? -1 : 0) || b.toolCount - a.toolCount).slice(0, 8) : [];
       return json(res, 200, { results: hits.map((t) => ({ slug: t.slug, name: t.name, logo: t.logo, category: t.category, managed: t.managed, has_guide: have.has(t.slug) })) });
     }

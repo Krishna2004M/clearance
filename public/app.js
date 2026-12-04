@@ -52,6 +52,20 @@ function fmtDays(min, max) {
 const fmtHours = (a, b) => (a == null && b == null ? '?' : a === b || b == null ? `${a} h` : `${a}–${b} h`);
 const fmtMin = (m) => (m == null ? '?' : m < 60 ? `${m} min` : `${Math.round((m / 60) * 10) / 10} h`);
 const REVIEW_TXT = { none: 'No review', optional_listing: 'Listing optional', required_for_some_scopes: 'Review for some scopes', required: 'Review required' };
+const NEEDS_REVIEW = ['required', 'required_for_some_scopes'];
+// "No review" is wrong when the provider still makes you wait (e.g. account or partner verification).
+const reviewText = (review, waitMax) => (!NEEDS_REVIEW.includes(review) && waitMax > 0 ? 'Provider verification' : REVIEW_TXT[review] || 'No review');
+const reviewTag = (review, waitMax) => `<span class="tag ${NEEDS_REVIEW.includes(review) || waitMax > 0 ? 'warn' : 'good'}">${esc(reviewText(review, waitMax))}</span>`;
+// Source label: the page title, or host + path when the title is missing or just the hostname.
+function srcLabel(s) {
+  try {
+    const u = new URL(s.url);
+    const host = u.hostname.replace(/^www\./, '');
+    const t = String(s.title || '').trim();
+    if (t && t.toLowerCase() !== host && t.toLowerCase() !== u.hostname) return t;
+    return host + (u.pathname === '/' ? '' : u.pathname.replace(/\/$/, ''));
+  } catch { return s.title || s.url; }
+}
 
 function logo(g, cls = '') {
   const host = (() => { try { return new URL(g.website).hostname; } catch { return ''; } })();
@@ -103,7 +117,10 @@ async function render() {
   window.scrollTo(0, 0);
   if (p === '/') return viewHome();
   if (p.startsWith('/guide/')) return viewGuide(p.split('/')[2]);
-  if (p.startsWith('/generate')) return viewGenerate(new URLSearchParams(location.search).get('app') || '', new URLSearchParams(location.search).get('force') === '1');
+  if (p.startsWith('/generate')) {
+    const q = new URLSearchParams(location.search);
+    return viewGenerate(q.get('app') || '', q.get('force') === '1', q.get('slug') || '');
+  }
   if (p.startsWith('/how-it-works')) return viewHow();
   $app.innerHTML = `<div class="empty">Page not found. <a href="/" data-link>Back to the library</a></div>`;
 }
@@ -171,7 +188,7 @@ async function viewHome() {
   $app.innerHTML = `<div class="empty"><span class="spinner"></span></div>`;
   const { guides, catalog } = await api('/api/guides');
   const byo = catalog.oauth_apps - catalog.managed;
-  const filters = { all: () => true, quick: (g) => g.level <= 2, review: (g) => ['required', 'required_for_some_scopes'].includes(g.production_review), byo: (g) => g.composio?.in_catalog && !g.composio.managed, generated: (g) => g.origin === 'generated' };
+  const filters = { all: () => true, quick: (g) => g.production_days[1] != null && g.production_days[1] <= 7, review: (g) => NEEDS_REVIEW.includes(g.production_review), byo: (g) => g.composio?.in_catalog && !g.composio.managed, generated: (g) => g.origin === 'generated' };
   let filter = store.get('clearance.filter', 'all');
   if (!filters[filter]) filter = 'all';
   $app.innerHTML = `
@@ -196,9 +213,9 @@ async function viewHome() {
     </section>
     <section class="section">
       <div class="section-head">
-        <div><h2>Library</h2><p>Sorted from easiest to hardest. Every guide was researched and tested by the same agent you can run live.</p></div>
+        <div><h2>Library</h2><p>Sorted from easiest to hardest. Every guide was researched, link-checked and endpoint-probed by the same agent you can run live.</p></div>
         <div class="chips" id="filters">
-          ${[['all', 'All'], ['quick', 'Ship this week'], ['review', 'Needs provider review'], ['byo', 'Bring your own on Composio'], ['generated', 'Generated live']].map(([k, l]) => `<button class="chip ${k === filter ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}
+          ${[['all', 'All'], ['quick', 'Production in ≤ 7 days'], ['review', 'Needs provider review'], ['byo', 'Bring your own on Composio'], ['generated', 'Generated live']].map(([k, l]) => `<button class="chip ${k === filter ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}
         </div>
       </div>
       <div class="grid" id="grid"></div>
@@ -227,17 +244,16 @@ function spectrum(guides) {
     if (!lane) used.push(x);
     return `<div class="spectrum-dot ${lane ? 'lane1' : ''}" style="left:${Math.max(2, Math.min(98, x))}%"><a href="/guide/${g.slug}" data-link aria-label="${esc(g.name)}: ${esc(g.label)}">${logo(g).replace('class="logo ', 'class="')}</a><span class="tip">${esc(g.name)} · ${g.total}</span></div>`;
   });
-  return `<div class="spectrum-track">${dots.join('')}</div><div class="spectrum-legend"><span>Easy</span><span>Moderate</span><span>Involved</span><span>Hard</span><span>Very hard</span></div>`;
+  return `<div class="spectrum-track">${dots.join('')}</div><div class="spectrum-legend">${[['Easy', 0], ['Moderate', 16.7], ['Involved', 33.3], ['Hard', 53.3], ['Very hard', 83.3]].map(([l, x]) => `<span style="left:${x}%">${l}</span>`).join('')}</div>`;
 }
 
 function card(g) {
-  const reviewTag = ['required', 'required_for_some_scopes'].includes(g.production_review) ? `<span class="tag warn">${REVIEW_TXT[g.production_review]}</span>` : `<span class="tag good">${REVIEW_TXT[g.production_review] || 'No review'}</span>`;
   const comp = g.composio?.in_catalog ? `<span class="tag">${g.composio.managed ? 'Composio-managed OAuth' : 'BYO OAuth on Composio'}</span>` : '';
   return `<a class="card" href="/guide/${g.slug}" data-link>
     <div class="card-top">${logo(g)}<div class="grow"><h3>${esc(g.name)}</h3><div class="cat">${esc(g.category)}</div></div>${levelPill(g.level, g.label)}</div>
     <p>${esc(g.one_liner)}</p>
     <div class="card-meta"><div>First login<b>${fmtMin(g.first_test_minutes)}</b></div><div>Approval wait<b>${fmtDays(...g.wait)}</b></div><div>To production<b>${fmtDays(...g.production_days)}</b></div></div>
-    <div class="card-foot">${reviewTag}${comp}${g.origin === 'generated' ? '<span class="tag">Generated live</span>' : ''}<span class="tag ${g.confidence === 'low' ? 'warn' : ''}" title="Share of claims that are tested or sourced">${g.confidence === 'low' ? 'draft · low confidence' : `confidence: ${esc(g.confidence)}`}</span></div>
+    <div class="card-foot">${reviewTag(g.production_review, g.wait[1])}${comp}${g.origin === 'generated' ? '<span class="tag">Generated live</span>' : ''}<span class="tag ${g.confidence === 'low' ? 'warn' : ''}" title="Share of claims that are tested or sourced">${g.confidence === 'low' ? 'draft · low confidence' : `confidence: ${esc(g.confidence)}`}</span></div>
   </a>`;
 }
 
@@ -275,7 +291,7 @@ async function viewGuide(slug) {
       <div class="step-meta">${ownerChip(s.owner)}${s.effort_minutes ? `<span>~${fmtMin(s.effort_minutes)}</span>` : ''}${s.wait_days_max ? `<span>· wait up to ${fmtDays(null, s.wait_days_max).replace('up to ', '')}</span>` : ''}${s.url ? `<a href="${safeUrl(s.url)}" target="_blank" rel="noopener">Open ↗</a>` : ''}${evChip(s.evidence)}</div>
     </div></label>`).join('')}</div>`).join('');
 
-  const probeIcon = (p) => (p.ok ? '<span class="ok">✓</span>' : '<span class="bad">!</span>');
+  const probeIcon = (p) => (p.ok ? '<span class="ok">✓</span>' : p.not_probed || /^Not probed/.test(p.summary) ? '<span class="muted" title="Not probed">–</span>' : '<span class="bad">!</span>');
   const reach = { yes: '<span class="tag good">link ok</span>', bot_blocked: '<span class="tag" title="Site blocks automated checks; open it in a browser">bot-protected</span>', broken: '<span class="tag warn">broken link</span>', unreachable: '<span class="tag warn">unreachable</span>' };
 
   $app.innerHTML = `
@@ -292,7 +308,7 @@ async function viewGuide(slug) {
         <button class="btn" id="b-md">${ICON.copy} Copy Markdown</button>
         <a class="btn" href="${cachedMd ? URL.createObjectURL(new Blob([cachedMd], { type: 'text/markdown' })) : `/api/guides/${g.slug}.md`}" download="${g.slug}-oauth-guide.md">${ICON.md} .md</a>
         <button class="btn" id="b-print">${ICON.print} PDF</button>
-        <a class="btn ghost" href="/generate?app=${encodeURIComponent(g.input || g.app.name)}&force=1" data-link title="Run the agent again for fresh results">${ICON.redo} Re-run agent</a>
+        <a class="btn ghost" href="/generate?app=${encodeURIComponent(g.app.name)}&slug=${encodeURIComponent(g.slug)}&force=1" data-link title="Run the agent again for fresh results">${ICON.redo} Re-run agent</a>
     </div>
     <div class="layout">
       <aside class="toc">
@@ -312,7 +328,7 @@ async function viewGuide(slug) {
               <div class="kpis">
                 <div class="kpi"><span>First test login</span><b>${fmtMin(g.effort.time_to_first_test_minutes)}</b><small>with your own account</small></div>
                 <div class="kpi"><span>Hands-on effort</span><b>${fmtHours(g.effort.active_hours_min, g.effort.active_hours_max)}</b><small>your time, total</small></div>
-                <div class="kpi"><span>Provider wait</span><b>${fmtDays(g.factors.review_wait.min_days, g.factors.review_wait.max_days)}</b><small>${esc(REVIEW_TXT[g.factors.production_review.value])}</small></div>
+                <div class="kpi"><span>Provider wait</span><b>${fmtDays(g.factors.review_wait.min_days, g.factors.review_wait.max_days)}</b><small>${esc(reviewText(g.factors.production_review.value, g.factors.review_wait.max_days))}</small></div>
                 <div class="kpi"><span>To production</span><b>${fmtDays(g.effort.production_days_min, g.effort.production_days_max)}</b><small>external users can connect</small></div>
               </div></div>
           </div>
@@ -339,7 +355,7 @@ async function viewGuide(slug) {
           <h3 style="font-size:14px;margin:18px 0 2px">Tested by the agent (live probes, ${esc(g.probes[0]?.at?.slice(0, 10) || '')})</h3>
           <div>${g.probes.map((p) => `<div class="probe" id="ref-${p.id}">${probeIcon(p)}<div><b>${p.id} · ${esc(p.kind.replace(/_/g, ' '))}</b> ${esc(p.summary)}<div class="tgt">${esc(p.target)}</div></div></div>`).join('') || '<p class="muted small">No endpoints to probe.</p>'}</div>
           <h3 style="font-size:14px;margin:18px 0 2px">Sources</h3>
-          <div>${g.sources.map((s) => `<div class="src" id="ref-${s.id}"><span class="id">${s.id}</span><span><a href="${safeUrl(s.url)}" target="_blank" rel="noopener">${esc(s.title || s.url)}</a> <span class="muted small">${esc(s.kind.replace(/_/g, ' '))}</span></span>${reach[s.reachable] || ''}</div>`).join('')}</div>
+          <div>${g.sources.map((s) => `<div class="src" id="ref-${s.id}"><span class="id">${s.id}</span><span><a href="${safeUrl(s.url)}" target="_blank" rel="noopener">${esc(srcLabel(s))}</a> <span class="muted small">${esc(s.kind.replace(/_/g, ' '))}</span></span>${reach[s.reachable] || ''}</div>`).join('')}</div>
           ${g.uncertainties.length ? `<h3 style="font-size:14px;margin:18px 0 2px">Not verified / uncertain</h3><ul class="unc">${g.uncertainties.map((u) => `<li>${esc(u)}</li>`).join('')}</ul>` : ''}
           ${g.confidence.downgraded ? `<p class="small muted">The integrity check downgraded ${g.confidence.downgraded} claim label(s) because their cited evidence didn't hold up.</p>` : ''}
           ${g.editorial?.length ? `<h3 style="font-size:14px;margin:18px 0 2px" id="editorial">Human editorial review (${esc(g.reviewed_at.slice(0, 10))})</h3><p class="small muted" style="margin:0 0 6px">Where a reviewer overrode the agent's draft, and why.</p><ul class="unc">${g.editorial.map((e) => (e.note ? `<li>${esc(e.note)}</li>` : `<li><code>${esc(e.path)}</code>: <s>${esc(String(e.from).slice(0, 80))}</s> → <b>${esc(String(e.to).slice(0, 80))}</b>. ${esc(e.reason)}</li>`)).join('')}</ul>` : ''}
@@ -369,16 +385,16 @@ async function viewGuide(slug) {
   if (location.hash) setTimeout(() => document.querySelector(location.hash)?.scrollIntoView(), 50);
 }
 
-function viewGenerate(initial, force) {
+function viewGenerate(initial, force, rerunSlug = '') {
   const STAGES = [['research', 'Research', 'Official docs & policies'], ['probe', 'Test', 'Endpoints & links'], ['write', 'Write', 'Steps, effort, blockers'], ['score', 'Score', 'Rubric & citations']];
   $app.innerHTML = `
     <div class="gen">
       <h1>Generate a guide for any app</h1>
       <p class="lede">An agent reads the provider's official docs, probes its OAuth endpoints, checks every source it cites, and writes a guide you can share. It takes about 2 minutes. Works for apps outside the library too.</p>
       <div class="keybox">
-        <label for="apikey"><b>Your API key</b> <span class="muted small">OpenAI (<code>sk-…</code>) or OpenRouter (<code>sk-or-…</code>)</span></label>
+        <label for="apikey"><b>Your API key</b> <span class="muted small" id="keyopt"></span> <span class="muted small">Anthropic (<code>sk-ant-…</code>), OpenAI (<code>sk-…</code>) or OpenRouter (<code>sk-or-…</code>)</span></label>
         <div class="key-row"><input type="password" id="apikey" placeholder="sk-…" autocomplete="off" spellcheck="false" /><label class="remember small"><input type="checkbox" id="remember" /> Remember in this browser</label></div>
-        <p class="small muted" id="keynote">Used only for this run: sent to this server over HTTPS, then to the model provider. Never stored on the server or written into guides. A run uses GPT-5.5 with web search (up to ~17 model calls).</p>
+        <p class="small muted" id="keynote">Used only for this run: sent to this server over HTTPS, then to the model provider. Never stored on the server or written into guides. <span id="runnote">An Anthropic key runs Claude Opus 5.5; an OpenAI or OpenRouter key runs GPT-5.5. Both use web search.</span></p>
       </div>
       <div class="search" id="gsearch" style="margin:0;max-width:none"><div class="search-box">${ICON.search}<input value="${esc(initial)}" placeholder="App name or website, e.g. Calendly or https://www.zoho.com/crm" aria-label="App name or website" autocomplete="off"/><button class="btn primary">${ICON.spark} Generate</button></div></div>
       <div id="run"></div>
@@ -390,22 +406,27 @@ function viewGenerate(initial, force) {
   remember.checked = !!store.get(KEY_STORE, '');
   remember.onchange = () => (remember.checked ? keyInput.value && store.set(KEY_STORE, keyInput.value.trim()) : (() => { try { localStorage.removeItem(KEY_STORE); } catch {} })());
   let serverHasKey = false;
-  api('/api/config').then((c) => {
+  // Wait for the config before an auto-started run, or a server-key demo would ask for a key.
+  const configReady = api('/api/config').then((c) => {
     serverHasKey = c.server_key;
-    if (serverHasKey) document.getElementById('keynote').textContent = 'Optional here: this server has its own key configured. A key you paste is used instead, for this run only.';
+    if (!serverHasKey) return;
+    document.getElementById('keyopt').textContent = '(optional)';
+    const model = c.provider === 'anthropic' ? 'Claude Opus 5.5' : 'GPT-5.5';
+    document.getElementById('keynote').textContent = `Optional: this demo runs on its own key (${model}, ${c.server_runs_per_ip_hour} free runs per hour per visitor). Paste your own key to skip that limit; it is used for this run only and never stored.`;
   }).catch(() => {});
   const input = $app.querySelector('#gsearch input');
-  const start = (app, f = false) => {
+  const start = (app, f = false, slugOverride = '') => {
     if (!app) return input.focus();
-    history.replaceState({}, '', `/generate?app=${encodeURIComponent(app)}${f ? '&force=1' : ''}`);
-    run(app, f);
+    const slug = slugOverride || (f && app === initial ? rerunSlug : '');
+    history.replaceState({}, '', `/generate?app=${encodeURIComponent(app)}${slug ? `&slug=${encodeURIComponent(slug)}` : ''}${f ? '&force=1' : ''}`);
+    run(app, f, slug);
   };
   $app.querySelector('#gsearch button').onclick = () => start(input.value.trim());
   input.addEventListener('keydown', (e) => e.key === 'Enter' && start(input.value.trim()));
-  if (initial) start(initial, force);
+  if (initial) configReady.then(() => start(initial, force));
   else input.focus();
 
-  function run(app, f) {
+  function run(app, f, slug) {
     activeStream?.close();
     const runEl = document.getElementById('run');
     const t0 = Date.now();
@@ -433,32 +454,34 @@ function viewGenerate(initial, force) {
     };
     let hint = 0, curStage = 'research';
     const beat = setInterval(() => {
-      if (!document.getElementById('log')) return clearInterval(beat);
+      if (!document.getElementById('log')) return finish();
       const list = HINTS[curStage] || HINTS.write;
       if (Date.now() - lastEvent > 14000) { row('…', esc(list[hint++ % list.length])); lastEvent = Date.now(); }
     }, 2000);
+    // Stop the clock and the hints on every terminal path (done, error, exists, no key, lost).
+    function finish() { clearInterval(beat); clearInterval(tick); }
     const key = keyInput.value.trim();
     if (key) { try { sessionStorage.setItem(KEY_STORE, key); } catch {} if (remember.checked) store.set(KEY_STORE, key); }
     if (!key && !serverHasKey) {
-      clearInterval(beat);
-      row('✖', 'Paste your OpenAI or OpenRouter API key above to run the agent.', 'err');
+      finish();
+      row('✖', 'Paste an Anthropic, OpenAI or OpenRouter API key above to run the agent.', 'err');
       keyInput.focus();
       return;
     }
-    const es = streamEvents('/api/generate', { app, force: !!f, key: key || undefined }, (e) => onEvent(e), () => {
-      clearInterval(beat);
+    const es = streamEvents('/api/generate', { app, force: !!f, slug: slug || undefined, key: key || undefined }, (e) => onEvent(e), () => {
+      finish();
       row('✖', 'Connection lost. The agent may still be finishing. Check the library in a minute.', 'err');
     });
     activeStream = es;
     const onEvent = (e) => {
       lastEvent = Date.now();
-      if (['done', 'error', 'exists'].includes(e.type)) clearInterval(beat);
+      if (['done', 'error', 'exists'].includes(e.type)) finish();
       const host = (u) => { try { const x = new URL(u); return x.host + x.pathname; } catch { return u; } };
       if (e.type === 'start') row('▶', `Starting agent for <b>${esc(e.app)}</b>`, 'stage-row');
       else if (e.type === 'exists') {
         es.close();
         runEl.innerHTML = `<div class="panel" style="margin-top:18px"><h2>A guide for this app already exists</h2><p class="panel-sub">Open it, or run the agent again for fresh results.</p><a class="btn primary" href="/guide/${esc(e.slug)}" data-link>Open guide</a> <button class="btn" id="again">${ICON.redo} Re-run agent</button></div>`;
-        document.getElementById('again').onclick = () => start(app, true);
+        document.getElementById('again').onclick = () => start(app, true, e.slug);
       } else if (e.type === 'stage') { curStage = e.stage; hint = 0; setStage(e.stage); row('●', esc(e.message), 'stage-row'); }
       else if (e.type === 'search') { counts.search++; row('🔎', `Searched: ${esc(e.query)}`); }
       else if (e.type === 'read') { counts.read++; row('📄', `Reading <code>${esc(host(e.url))}</code>`); }
@@ -490,6 +513,12 @@ function streamEvents(url, body, onEvent, onLost) {
   (async () => {
     try {
       const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
+      // Validation errors come back as plain JSON, not a stream: show them as a run error.
+      if (!res.ok || !(res.headers.get('content-type') || '').includes('text/event-stream')) {
+        const j = await res.json().catch(() => ({}));
+        finished = true;
+        return onEvent({ type: 'error', message: j.error || `Request failed (HTTP ${res.status}). Try again.` });
+      }
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let buf = '';
@@ -503,7 +532,8 @@ function streamEvents(url, body, onEvent, onLost) {
           buf = buf.slice(i + 2);
           const data = chunk.split('\n').filter((l) => l.startsWith('data: ')).map((l) => l.slice(6)).join('\n');
           if (!data) continue;
-          const ev = JSON.parse(data);
+          let ev;
+          try { ev = JSON.parse(data); } catch { continue; }
           if (['done', 'error', 'exists'].includes(ev.type)) finished = true;
           onEvent(ev);
         }
@@ -517,7 +547,7 @@ function streamEvents(url, body, onEvent, onLost) {
 }
 
 async function viewHow() {
-  const { rubric, levels, labels } = await api('/api/rubric');
+  const [{ rubric, levels, labels }, { catalog }] = await Promise.all([api('/api/rubric'), api('/api/guides')]);
   const rows = Object.entries(rubric).map(([k, v]) => `<tr><td><b>${esc(labels[k])}</b></td><td>${Object.entries(v).map(([val, pts]) => `${esc(val.replace(/_/g, ' '))} <b>+${pts}</b>`).join(' · ')}</td></tr>`);
   rows.splice(1, 0, `<tr><td><b>${esc(labels.review_wait)}</b></td><td>≤ 3 days <b>+0</b> · ≤ 2 weeks <b>+1</b> · ≤ 6 weeks <b>+2</b> · longer <b>+3</b> · required but unpublished <b>+2</b></td></tr>`);
   $app.innerHTML = `<div class="doc">
@@ -549,7 +579,7 @@ async function viewHow() {
       <li>Some docs sites block automated checks. These are shown as <i>bot-protected</i>, not broken.</li>
     </ul>
     <h2>Getting to 100 guides</h2>
-    <p>The library uses the same pipeline as the live flow (<code>npm run build:library</code>). Composio's catalog lists ${'402'} OAuth apps, 275 of them without a managed app. Those are the apps where developers have to register their own OAuth app and are most likely to get stuck, so they come first, ordered by usage.</p>
+    <p>The library uses the same pipeline as the live flow (<code>npm run build:library</code>). In our snapshot of Composio's public toolkit catalog, ${catalog.oauth_apps} apps use OAuth and ${catalog.byo} of them have no Composio-managed app. Those are the apps where developers have to register their own OAuth app and are most likely to get stuck, so they come first, ordered by usage.</p>
   </div>`;
 }
 

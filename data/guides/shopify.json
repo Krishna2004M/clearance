@@ -326,7 +326,7 @@
           "wait_days_max": null,
           "url": "https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens",
           "evidence": {
-            "type": "tested",
+            "type": "inferred",
             "refs": [
               "P3"
             ]
@@ -867,7 +867,7 @@
       "likely_cause": "Invalid code, client credentials, shop hostname, redirect URI mismatch, or malformed token request. A probe confirmed the endpoint is live and returns HTTP 400 for bad input.",
       "what_to_do": "Verify the shop hostname is a real {shop}.myshopify.com domain, the code is fresh, the redirect_uri matches the authorization request and app configuration, and the client secret is correct.",
       "evidence": {
-        "type": "tested",
+        "type": "inferred",
         "refs": [
           "P3"
         ]
@@ -938,14 +938,17 @@
     "The exact current create-app click path in the Dev Dashboard was not fully verified from the fetched docs. Confirm in https://dev.shopify.com/dashboard after signing in.",
     "No RFC 8414/OIDC discovery URL was found for Shopify Admin API OAuth, and a standard discovery probe failed. Treat OAuth endpoints as shop-specific unless Shopify publishes otherwise.",
     "Whether your AI-agent app needs protected customer data Level 1 or Level 2 review depends on actual fields, webhooks, storage, and merchant-facing features. Confirm by mapping every GraphQL field and webhook payload before submission.",
-    "The provided docs did not confirm exact current requirements for domain verification, privacy-policy URL, terms URL, demo video, or legal entity details in the review form. Verify those fields in the Dev Dashboard before launch."
+    "The provided docs did not confirm exact current requirements for domain verification, privacy-policy URL, terms URL, demo video, or legal entity details in the review form. Verify those fields in the Dev Dashboard before launch.",
+    "P1 targets a per-tenant URL template (https://{shop}/.well-known/openid-configuration) and was not probed; claims that relied on it are sourced or inferred instead.",
+    "P2 targets a per-tenant URL template (https://{shop}/admin/oauth/authorize) and was not probed; claims that relied on it are sourced or inferred instead.",
+    "P3 targets a per-tenant URL template (https://{shop}.myshopify.com/admin/oauth/access_token) and was not probed; claims that relied on it are sourced or inferred instead."
   ],
   "score": {
     "total": 9,
     "max": 15,
     "level": 4,
     "label": "Hard",
-    "blurb": "Formal review, verification or gated access; plan weeks.",
+    "blurb": "Formal review, verification, paid tiers or gated access stand between you and external users.",
     "breakdown": [
       {
         "key": "production_review",
@@ -992,13 +995,16 @@
     ]
   },
   "confidence": {
-    "level": "high",
-    "supported_pct": 93,
+    "level": "medium",
+    "supported_pct": 90,
     "official_sources": 9,
-    "tested": 4,
+    "key_inferred": [
+      "review_wait"
+    ],
+    "tested": 2,
     "sourced": 58,
-    "inferred": 5,
-    "downgraded": 0
+    "inferred": 7,
+    "downgraded": 2
   },
   "composio": {
     "in_catalog": true,
@@ -1026,29 +1032,27 @@
       "kind": "discovery",
       "target": "https://{shop}/.well-known/openid-configuration",
       "ok": false,
-      "summary": "No OIDC/OAuth metadata document found at standard locations.",
-      "at": "2026-11-07T04:52:41.769Z"
+      "summary": "Not probed: the target is a per-tenant URL template, so there is no single endpoint to test.",
+      "at": "2026-11-07T04:52:41.769Z",
+      "not_probed": true
     },
     {
       "id": "P2",
       "kind": "authorize_endpoint",
       "target": "https://{shop}/admin/oauth/authorize",
       "ok": false,
-      "summary": "Could not reach endpoint: getaddrinfo ENOTFOUND {shop}",
-      "at": "2026-11-07T04:52:41.769Z"
+      "summary": "Not probed: the target is a per-tenant URL template, so there is no single endpoint to test.",
+      "at": "2026-11-07T04:52:41.769Z",
+      "not_probed": true
     },
     {
       "id": "P3",
       "kind": "token_endpoint",
       "target": "https://{shop}.myshopify.com/admin/oauth/access_token",
-      "ok": true,
-      "summary": "Token endpoint is live and rejects fake credentials: HTTP 400.",
-      "data": {
-        "status": 400,
-        "error": null,
-        "body_excerpt": "<html> <head><title>400 Bad Request</title></head> <body> <center><h1>400 Bad Request</h1></center> <hr><center>cloudflare</center> </body> </html>"
-      },
-      "at": "2026-11-07T04:52:41.769Z"
+      "ok": false,
+      "summary": "Not probed: the target is a per-tenant URL template, so there is no single endpoint to test.",
+      "at": "2026-11-07T04:52:41.769Z",
+      "not_probed": true
     },
     {
       "id": "P4",

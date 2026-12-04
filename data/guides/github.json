@@ -906,6 +906,7 @@
     "level": "high",
     "supported_pct": 96,
     "official_sources": 10,
+    "key_inferred": [],
     "tested": 4,
     "sourced": 51,
     "inferred": 2,

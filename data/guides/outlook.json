@@ -921,12 +921,15 @@
     ]
   },
   "confidence": {
-    "level": "high",
-    "supported_pct": 100,
+    "level": "medium",
+    "supported_pct": 98,
     "official_sources": 9,
+    "key_inferred": [
+      "review_wait"
+    ],
     "tested": 3,
-    "sourced": 57,
-    "inferred": 0,
+    "sourced": 56,
+    "inferred": 1,
     "downgraded": 0
   },
   "composio": {
@@ -951,15 +954,23 @@
     {
       "id": "P1",
       "kind": "discovery",
-      "target": "https://login.microsoftonline.com/{tenant}/v2.0/.well-known/openid-configuration",
-      "ok": false,
-      "summary": "No OIDC/OAuth metadata document found at standard locations.",
-      "at": "2026-11-07T04:52:22.031Z"
+      "target": "https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration",
+      "ok": true,
+      "summary": "Metadata published. PKCE methods: not advertised.",
+      "at": "2026-12-04T17:19:34.575Z",
+      "data": {
+        "issuer": "https://login.microsoftonline.com/{tenantid}/v2.0",
+        "authorization_endpoint": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+        "token_endpoint": "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+        "code_challenge_methods_supported": null,
+        "grant_types_supported": null,
+        "scopes_supported_count": 4
+      }
     },
     {
       "id": "P2",
       "kind": "authorize_endpoint",
-      "target": "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize",
+      "target": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
       "ok": true,
       "summary": "Endpoint is live and handles an unregistered client: HTTP 200.",
       "data": {
@@ -967,20 +978,20 @@
         "location": null,
         "body_excerpt": "Sign in to your account"
       },
-      "at": "2026-11-07T04:52:22.031Z"
+      "at": "2026-12-04T17:19:34.989Z"
     },
     {
       "id": "P3",
       "kind": "token_endpoint",
-      "target": "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token",
+      "target": "https://login.microsoftonline.com/common/oauth2/v2.0/token",
       "ok": true,
       "summary": "Token endpoint is live and rejects fake credentials: HTTP 400 \"invalid_grant\".",
       "data": {
         "status": 400,
         "error": "invalid_grant",
-        "body_excerpt": "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS9002313: Invalid request. Request is malformed or invalid. Trace ID: 888cc03e-b962-4588-9b5f-44da2ec6a500 Co"
+        "body_excerpt": "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS9002313: Invalid request. Request is malformed or invalid. Trace ID: 0632fbc2-b25d-4797-814e-4dec15a84401 Co"
       },
-      "at": "2026-11-07T04:52:22.031Z"
+      "at": "2026-12-04T17:19:35.281Z"
     },
     {
       "id": "P4",

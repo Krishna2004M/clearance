@@ -1,0 +1,949 @@
+{
+  "slug": "pipedrive",
+  "schema_version": 1,
+  "generated_at": "2026-12-04T17:29:41.919Z",
+  "generation_seconds": 141,
+  "models": {
+    "provider": "anthropic",
+    "research": "claude-opus-5-5",
+    "writer": "claude-opus-5-5",
+    "web_search": "Claude web_search tool"
+  },
+  "cost_usd": 0.572,
+  "input": "Pipedrive",
+  "app": {
+    "name": "Pipedrive",
+    "provider": "Pipedrive OÜ",
+    "website": "https://www.pipedrive.com",
+    "category": "sales CRM",
+    "developer_portal_url": "https://app.pipedrive.com/developer-hub",
+    "one_liner": "Easy. Create a private app in Developer Hub, click 'Change to live', and share an unlisted install link. No review."
+  },
+  "oauth_supported": "yes",
+  "headline": "Easy: a private (unlisted) app can be installed by any Pipedrive company with no Marketplace review, so production takes about a day of hands-on work. Only the optional public Marketplace listing is reviewed, and those reviews currently run 1 to 3+ months.",
+  "factors": {
+    "production_review": {
+      "value": "optional_listing",
+      "detail": "Only public Marketplace apps are reviewed. Private apps go live with 'Change to live' and install for any company via a direct link.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S2",
+          "S3"
+        ]
+      }
+    },
+    "review_wait": {
+      "min_days": 0,
+      "max_days": 0,
+      "detail": "No review gate on the private-app path. If you choose to list publicly, community reports show 2 weeks to 3+ months 'In Review'.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S2",
+          "S3",
+          "S4",
+          "S5",
+          "S6"
+        ]
+      }
+    },
+    "security_assessment": {
+      "value": "none",
+      "detail": "No security assessment or pentest is listed, even for public Marketplace approval.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S3"
+        ]
+      }
+    },
+    "business_verification": {
+      "value": "no",
+      "detail": "No domain or legal-entity verification is required. Public listing asks only for ToS and Privacy Policy pages plus acceptance of the Developer Partner Agreement.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S3"
+        ]
+      }
+    },
+    "gated_access": {
+      "value": "none",
+      "detail": "You need a developer sandbox account to see Developer Hub. It's requested at developers.pipedrive.com. Cost and eligibility are unverified but not documented as gated.",
+      "evidence": {
+        "type": "inferred",
+        "refs": [
+          "S1"
+        ]
+      }
+    },
+    "dev_mode_limits": {
+      "value": "none",
+      "detail": "Private apps have no documented user caps, rate-limit penalties or warning screens. Any Pipedrive company can install via the unlisted link.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S2"
+        ]
+      }
+    },
+    "customer_admin_approval": {
+      "value": "no",
+      "detail": "Each user authorizes the app themselves. Admins can optionally add it for several users if 'Let admins add this app to their team' is enabled.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S1"
+        ]
+      }
+    }
+  },
+  "effort": {
+    "time_to_first_test_minutes": 60,
+    "active_hours_min": 3,
+    "active_hours_max": 8,
+    "production_days_min": 1,
+    "production_days_max": 3,
+    "explanation": "Hands-on work is the OAuth flow, per-company api_domain routing, and a refresh job for 60-minute access tokens. The calendar range mainly covers getting the sandbox account (turnaround unverified). Choosing a public listing instead adds weeks to months of review."
+  },
+  "start_here": {
+    "action": "Request a Pipedrive developer sandbox account, then plan to create a PRIVATE app.",
+    "url": "https://developers.pipedrive.com",
+    "why": "Developer Hub only appears for sandbox accounts. A private app ships to customers without the slow Marketplace review."
+  },
+  "phases": [
+    {
+      "name": "Prepare",
+      "goal": "Get a sandbox account and lock in decisions that can't be changed later.",
+      "steps": [
+        {
+          "title": "Request a developer sandbox account",
+          "detail": "Sign up at developers.pipedrive.com. Developer Hub isn't visible without a sandbox account.",
+          "owner": "you",
+          "effort_minutes": 10,
+          "wait_days_max": null,
+          "url": "https://developers.pipedrive.com",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S1"
+            ]
+          }
+        },
+        {
+          "title": "Choose private app type",
+          "detail": "App type is permanent. Private is unlisted and needs no review. Public apps are reviewed for Marketplace listing. Moving to public later means new credentials and user reinstalls.",
+          "owner": "you",
+          "effort_minutes": 10,
+          "wait_days_max": null,
+          "url": "https://pipedrive.readme.io/docs/marketplace-registering-a-private-app",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S1",
+              "S2"
+            ]
+          }
+        },
+        {
+          "title": "Pick minimal scopes",
+          "detail": "Map agent features to scopes: base plus deals, contacts, activities, mail (:read or :full). Users must accept or deny all scopes together, so keep the list tight.",
+          "owner": "agent",
+          "effort_minutes": 15,
+          "wait_days_max": null,
+          "url": "https://pipedrive.readme.io/docs/marketplace-scopes-and-permissions-explanations",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S7"
+            ]
+          }
+        },
+        {
+          "title": "Fix one production callback URL",
+          "detail": "Only one callback URL is allowed per app. Choose a stable HTTPS URL, or create a separate dev app for localhost.",
+          "owner": "agent",
+          "effort_minutes": 10,
+          "wait_days_max": null,
+          "url": null,
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Register the app",
+      "goal": "Create the private app and get credentials.",
+      "steps": [
+        {
+          "title": "Create a private app in Developer Hub",
+          "detail": "Sign in at app.pipedrive.com/developer-hub with the sandbox account and create the app, selecting the private type.",
+          "owner": "you",
+          "effort_minutes": 10,
+          "wait_days_max": null,
+          "url": "https://app.pipedrive.com/developer-hub",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S1",
+              "S2",
+              "P4"
+            ]
+          }
+        },
+        {
+          "title": "Set callback URL and scopes",
+          "detail": "Enter the single callback URL and select the chosen scopes. Decide on 'Let admins add this app to their team' (enabling it helps team rollouts).",
+          "owner": "you",
+          "effort_minutes": 10,
+          "wait_days_max": null,
+          "url": "https://app.pipedrive.com/developer-hub",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S1"
+            ]
+          }
+        },
+        {
+          "title": "Store client_id and client_secret",
+          "detail": "Copy both into your secret manager using the .env template below.",
+          "owner": "you",
+          "effort_minutes": 5,
+          "wait_days_max": null,
+          "url": null,
+          "evidence": {
+            "type": "inferred",
+            "refs": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Configure",
+      "goal": "Implement a correct token lifecycle.",
+      "steps": [
+        {
+          "title": "Implement code exchange",
+          "detail": "POST https://oauth.pipedrive.com/oauth/token with HTTP Basic (client_id:client_secret), form-urlencoded grant_type=authorization_code. Exchange within 5 minutes; codes expire.",
+          "owner": "agent",
+          "effort_minutes": 45,
+          "wait_days_max": null,
+          "url": "https://pipedrive.readme.io/docs/marketplace-oauth-authorization",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S8",
+              "P3"
+            ]
+          }
+        },
+        {
+          "title": "Persist api_domain per connection",
+          "detail": "Send all API calls to the api_domain returned in the token response, since it is company-specific. Don't hardcode a global base URL.",
+          "owner": "agent",
+          "effort_minutes": 30,
+          "wait_days_max": null,
+          "url": null,
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S8"
+            ]
+          }
+        },
+        {
+          "title": "Size token columns",
+          "detail": "Access tokens are long and encrypted. Store them in at least varchar(768).",
+          "owner": "agent",
+          "effort_minutes": 10,
+          "wait_days_max": null,
+          "url": "https://developers.pipedrive.com/changelog/post/improved-security-for-access-tokens-related-to-oauth-20-1",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S9"
+            ]
+          }
+        },
+        {
+          "title": "Add a refresh job",
+          "detail": "Refresh access tokens before 60 minutes. Each refresh returns the same refresh token with expiry extended 60 days, so refresh idle connections periodically.",
+          "owner": "agent",
+          "effort_minutes": 45,
+          "wait_days_max": null,
+          "url": null,
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S8"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Test with your own account",
+      "goal": "Complete the full flow against the sandbox company.",
+      "steps": [
+        {
+          "title": "Authorize via the authorize URL",
+          "detail": "Open the example authorization URL, log in with the sandbox account, accept the scopes, and confirm the code arrives at your callback.",
+          "owner": "you",
+          "effort_minutes": 10,
+          "wait_days_max": null,
+          "url": "https://oauth.pipedrive.com/oauth/authorize",
+          "evidence": {
+            "type": "tested",
+            "refs": [
+              "P2"
+            ]
+          }
+        },
+        {
+          "title": "Run an API smoke test",
+          "detail": "Call a deals or persons endpoint on api_domain with Bearer token, then force a refresh and call it again.",
+          "owner": "agent",
+          "effort_minutes": 30,
+          "wait_days_max": null,
+          "url": null,
+          "evidence": {
+            "type": "inferred",
+            "refs": []
+          }
+        },
+        {
+          "title": "Test reconnect handling",
+          "detail": "Simulate invalid_grant on refresh and confirm the agent prompts the user to reconnect.",
+          "owner": "agent",
+          "effort_minutes": 20,
+          "wait_days_max": null,
+          "url": null,
+          "evidence": {
+            "type": "inferred",
+            "refs": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Go live",
+      "goal": "Make the private app installable by customers.",
+      "steps": [
+        {
+          "title": "Click 'Change to live'",
+          "detail": "In Developer Hub, switch the private app live. No review is triggered.",
+          "owner": "you",
+          "effort_minutes": 5,
+          "wait_days_max": null,
+          "url": "https://app.pipedrive.com/developer-hub",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S2"
+            ]
+          }
+        },
+        {
+          "title": "Share the unlisted installation link",
+          "detail": "Put the direct install link in your onboarding UI. Any Pipedrive company can install it.",
+          "owner": "you",
+          "effort_minutes": 15,
+          "wait_days_max": null,
+          "url": null,
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S2"
+            ]
+          }
+        },
+        {
+          "title": "Verify with an external company",
+          "detail": "Have a second, non-sandbox Pipedrive company install via the link to confirm cross-company access.",
+          "owner": "you",
+          "effort_minutes": 20,
+          "wait_days_max": null,
+          "url": null,
+          "evidence": {
+            "type": "inferred",
+            "refs": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Launch & maintain",
+      "goal": "Keep connections healthy and decide on a listing later.",
+      "steps": [
+        {
+          "title": "Monitor refresh failures",
+          "detail": "Alert on invalid_grant and invalid_client. Refresh tokens die after 60 idle days.",
+          "owner": "agent",
+          "effort_minutes": 30,
+          "wait_days_max": null,
+          "url": null,
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S8"
+            ]
+          }
+        },
+        {
+          "title": "Optionally submit a separate public app",
+          "detail": "For Marketplace discovery, create a new public app with ToS, Privacy Policy, 3–5 images and the Partner Agreement. Expect long reviews; users must reinstall.",
+          "owner": "you",
+          "effort_minutes": 240,
+          "wait_days_max": null,
+          "url": "https://pipedrive.readme.io/docs/marketplace-app-approval-process",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S2",
+              "S3"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "item": "Developer sandbox account",
+      "detail": "Required to see Developer Hub and create any app.",
+      "when": "always",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S1"
+        ]
+      }
+    },
+    {
+      "item": "Single HTTPS callback URL",
+      "detail": "Only one redirect_uri is allowed per app.",
+      "when": "always",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S1"
+        ]
+      }
+    },
+    {
+      "item": "Token storage ≥ varchar(768)",
+      "detail": "Encrypted access tokens are long.",
+      "when": "always",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S9"
+        ]
+      }
+    },
+    {
+      "item": "Terms of Service and Privacy Policy pages",
+      "detail": "Required only for public Marketplace approval.",
+      "when": "for_listing",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S3"
+        ]
+      }
+    },
+    {
+      "item": "3–5 listing images and Developer Partner Agreement",
+      "detail": "Public listing only. A demo video is optional. The app must use OAuth and never ask for API tokens.",
+      "when": "for_listing",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S3"
+        ]
+      }
+    }
+  ],
+  "scopes": [
+    {
+      "scope": "base",
+      "purpose": "Always granted; basic user and company info.",
+      "tier": "basic",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S7"
+        ]
+      }
+    },
+    {
+      "scope": "deals:full",
+      "purpose": "Agent reads, creates and updates deals. Use deals:read if the agent is read-only.",
+      "tier": "basic",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S7"
+        ]
+      }
+    },
+    {
+      "scope": "contacts:full",
+      "purpose": "Agent reads and updates persons and organizations.",
+      "tier": "basic",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S7"
+        ]
+      }
+    },
+    {
+      "scope": "activities:full",
+      "purpose": "Agent logs calls and tasks and schedules follow-ups.",
+      "tier": "basic",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S7"
+        ]
+      }
+    },
+    {
+      "scope": "mail:read",
+      "purpose": "Agent reads synced email threads for context. Request only if needed.",
+      "tier": "basic",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S7"
+        ]
+      }
+    }
+  ],
+  "gotchas": [
+    {
+      "title": "App type is permanent",
+      "detail": "Private vs public can't be changed later. Moving to public means a new app, new credentials, and every user reinstalling.",
+      "impact": "delay",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S1",
+          "S2"
+        ]
+      }
+    },
+    {
+      "title": "Marketplace reviews are stalled",
+      "detail": "If you choose to list: Pipedrive's docs (updated 2026-11) admit slower reviews and recommend private apps. Community reports show 2 weeks to 3+ months with no feedback.",
+      "impact": "delay",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S3",
+          "S4",
+          "S5",
+          "S6"
+        ]
+      }
+    },
+    {
+      "title": "One callback URL per app",
+      "detail": "You can't register dev and prod redirect URIs together. Use separate apps per environment.",
+      "impact": "nuance",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S1"
+        ]
+      }
+    },
+    {
+      "title": "api_domain is per company",
+      "detail": "Calls must go to the api_domain from the token response. A global base URL breaks multi-tenant use.",
+      "impact": "blocker",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S8"
+        ]
+      }
+    },
+    {
+      "title": "Refresh tokens expire after 60 idle days",
+      "detail": "They aren't rotated; each refresh extends the same token. Dormant customers need a periodic refresh or must reconnect.",
+      "impact": "nuance",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S8"
+        ]
+      }
+    },
+    {
+      "title": "All-or-nothing consent",
+      "detail": "Users accept or deny every requested scope together. Over-asking (e.g. mail:full) raises denial risk.",
+      "impact": "nuance",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S7"
+        ]
+      }
+    },
+    {
+      "title": "Admin-install toggle re-triggers review on public apps",
+      "detail": "If you choose to list: changing 'Let admins add this app to their team' sends a public app back through review. Set it before submitting.",
+      "impact": "delay",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S1"
+        ]
+      }
+    }
+  ],
+  "blockers": [
+    {
+      "symptom": "No Developer Hub visible after logging in",
+      "likely_cause": "Logged in with a regular Pipedrive account rather than a developer sandbox account.",
+      "what_to_do": "Request a sandbox account at developers.pipedrive.com and sign in with it.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S1",
+          "P4"
+        ]
+      }
+    },
+    {
+      "symptom": "{\"success\":false,\"message\":\"Invalid client: client is invalid\",\"error\":\"invalid_client\"}",
+      "likely_cause": "Wrong client_id/secret, secret not sent via HTTP Basic, or private and public app credentials mixed up.",
+      "what_to_do": "Send Authorization: Basic base64(client_id:client_secret) with a form-urlencoded body, and use credentials from the matching app.",
+      "evidence": {
+        "type": "tested",
+        "refs": [
+          "P3",
+          "S2",
+          "S8"
+        ]
+      }
+    },
+    {
+      "symptom": "Code exchange fails with invalid_grant",
+      "likely_cause": "Authorization code older than 5 minutes, or redirect_uri differs from the registered callback.",
+      "what_to_do": "Exchange immediately and send the exact registered callback URL.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S8"
+        ]
+      }
+    },
+    {
+      "symptom": "Public app stuck 'In Review' for weeks",
+      "likely_cause": "Marketplace review backlog.",
+      "what_to_do": "Ship a private app now and distribute via the unlisted link; keep the public submission as a later listing.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S3",
+          "S4",
+          "S6"
+        ]
+      }
+    }
+  ],
+  "agent_split": {
+    "agent_can": [
+      "Map agent features to minimal Pipedrive scopes with justifications",
+      "Generate the .env template and authorization URL",
+      "Write the code exchange, refresh job and api_domain routing",
+      "Write migrations with varchar(768)+ token columns",
+      "Write smoke tests and reconnect handling",
+      "Draft ToS, Privacy Policy and listing copy if you list publicly"
+    ],
+    "you_must": [
+      "Request the developer sandbox account (account identity)",
+      "Sign into Developer Hub, create the private app, and choose its permanent type",
+      "Copy the client secret into your secret store",
+      "Click 'Change to live' and publish the install link",
+      "Complete the browser consent test and the external-company install",
+      "If listing: accept the Developer Partner Agreement, supply images, submit for review"
+    ]
+  },
+  "artifacts": [
+    {
+      "title": ".env template",
+      "kind": "env",
+      "content": "PIPEDRIVE_CLIENT_ID=<CLIENT_ID>\nPIPEDRIVE_CLIENT_SECRET=<CLIENT_SECRET>\nPIPEDRIVE_REDIRECT_URI=https://<your-domain>/oauth/pipedrive/callback\nPIPEDRIVE_AUTHORIZE_URL=https://oauth.pipedrive.com/oauth/authorize\nPIPEDRIVE_TOKEN_URL=https://oauth.pipedrive.com/oauth/token\n# per connection, store: access_token (varchar>=768), refresh_token, expires_at, api_domain",
+      "note": "The redirect URI must exactly match the single callback URL in Developer Hub."
+    },
+    {
+      "title": "Example authorization URL",
+      "kind": "url",
+      "content": "https://oauth.pipedrive.com/oauth/authorize?response_type=code&client_id=<CLIENT_ID>&redirect_uri=https%3A%2F%2F<your-domain>%2Foauth%2Fpipedrive%2Fcallback&state=<RANDOM_STATE>",
+      "note": "Scopes are assumed to come from the app config in Developer Hub. Optionally add code_challenge/code_challenge_method=S256 (advertised in metadata)."
+    },
+    {
+      "title": "Token exchange (curl)",
+      "kind": "text",
+      "content": "curl -X POST https://oauth.pipedrive.com/oauth/token \\\n  -u '<CLIENT_ID>:<CLIENT_SECRET>' \\\n  -H 'Content-Type: application/x-www-form-urlencoded' \\\n  -d 'grant_type=authorization_code&code=<CODE>&redirect_uri=<REDIRECT_URI_URLENCODED>'\n# refresh: -d 'grant_type=refresh_token&refresh_token=<REFRESH_TOKEN>'\n# then call: https://<api_domain>/api/v1/deals with Authorization: Bearer <ACCESS_TOKEN>",
+      "note": "Exchange the code within 5 minutes. Save api_domain from the response."
+    },
+    {
+      "title": "Scope justifications",
+      "kind": "text",
+      "content": "base: required; identifies the user and company.\ndeals:full: AI agent creates and updates deals on the user's request.\ncontacts:full: agent looks up and updates persons/organizations linked to deals.\nactivities:full: agent logs calls and schedules follow-up tasks.\nmail:read: agent reads synced email threads to summarize context (remove if unused).",
+      "note": "Ready to paste into a listing form. Drop any scope your agent doesn't use, since consent is all-or-nothing."
+    }
+  ],
+  "oauth": {
+    "authorize_url": "https://oauth.pipedrive.com/oauth/authorize",
+    "token_url": "https://oauth.pipedrive.com/oauth/token",
+    "pkce": "supported",
+    "refresh_tokens": "Not rotated. Each refresh returns the same token with expiry extended 60 days. It expires after 60 days unused.",
+    "access_token_lifetime": "60 minutes (authorization code: 5 minutes)",
+    "evidence": {
+      "type": "tested",
+      "refs": [
+        "P1",
+        "P2",
+        "P3",
+        "S8"
+      ]
+    }
+  },
+  "uncertainties": [
+    "The OAuth docs don't mention PKCE, though metadata advertises S256/plain (P1). Whether secretless public clients work is untested; assume a client secret is required.",
+    "The cost, eligibility and turnaround for a developer sandbox account are unverified. Check developers.pipedrive.com before planning dates.",
+    "There's no official current Marketplace review SLA; the 21-business-day figure was removed. Only matters if you choose to list.",
+    "It's unconfirmed whether some customer plans or permission sets stop non-admin users from installing apps. Test with a customer on a restricted plan.",
+    "It's assumed that scopes are set in Developer Hub rather than passed in the authorize URL. Confirm in the app settings."
+  ],
+  "score": {
+    "total": 1,
+    "max": 15,
+    "level": 1,
+    "label": "Easy",
+    "blurb": "Self-serve. Create the app and ship the same day.",
+    "breakdown": [
+      {
+        "key": "production_review",
+        "label": "Provider review before external users",
+        "value": "optional_listing",
+        "points": 1
+      },
+      {
+        "key": "review_wait",
+        "label": "Approval wait",
+        "value": "none",
+        "points": 0
+      },
+      {
+        "key": "security_assessment",
+        "label": "Security assessment",
+        "value": "none",
+        "points": 0
+      },
+      {
+        "key": "business_verification",
+        "label": "Business / identity verification",
+        "value": "no",
+        "points": 0
+      },
+      {
+        "key": "gated_access",
+        "label": "Gated API access",
+        "value": "none",
+        "points": 0
+      },
+      {
+        "key": "dev_mode_limits",
+        "label": "Limits before approval",
+        "value": "none",
+        "points": 0
+      },
+      {
+        "key": "customer_admin_approval",
+        "label": "Customer admin approval",
+        "value": "no",
+        "points": 0
+      }
+    ]
+  },
+  "confidence": {
+    "level": "high",
+    "supported_pct": 90,
+    "official_sources": 5,
+    "key_inferred": [],
+    "tested": 3,
+    "sourced": 40,
+    "inferred": 5,
+    "downgraded": 0
+  },
+  "composio": {
+    "in_catalog": true,
+    "managed": false,
+    "toolkit": "pipedrive",
+    "name": "Pipedrive",
+    "logo": "https://logos.composio.dev/api/pipedrive",
+    "tool_count": 406
+  },
+  "research": {
+    "searches": 4,
+    "pages_read": 6,
+    "facts": 20,
+    "open_questions": [
+      "The OAuth docs don't mention PKCE, so it's unclear whether public clients without a secret are supported.",
+      "There is no current official review SLA. The earlier 21-business-day figure has been removed, and community reports describe waits of 1 to 3+ months.",
+      "No OIDC or RFC 8414 discovery document was found.",
+      "It's unconfirmed whether some customer plans or permission sets stop non-admin users from installing apps.",
+      "It's unverified whether the developer sandbox account is free or has eligibility requirements."
+    ]
+  },
+  "probes": [
+    {
+      "id": "P1",
+      "kind": "discovery",
+      "target": "https://oauth.pipedrive.com/.well-known/oauth-authorization-server",
+      "ok": true,
+      "summary": "Metadata published. PKCE methods: S256, plain.",
+      "data": {
+        "issuer": "https://oauth.pipedrive.com",
+        "authorization_endpoint": "https://oauth.pipedrive.com/oauth/authorize",
+        "token_endpoint": "https://oauth.pipedrive.com/oauth/token",
+        "code_challenge_methods_supported": [
+          "S256",
+          "plain"
+        ],
+        "grant_types_supported": [
+          "authorization_code",
+          "refresh_token"
+        ],
+        "scopes_supported_count": 16
+      },
+      "at": "2026-12-04T17:28:34.123Z"
+    },
+    {
+      "id": "P2",
+      "kind": "authorize_endpoint",
+      "target": "https://oauth.pipedrive.com/oauth/authorize",
+      "ok": true,
+      "summary": "Endpoint is live and handles an unregistered client: HTTP 302 → redirects to oauth.pipedrive.com/auth/login.",
+      "data": {
+        "status": 302,
+        "location": "https://oauth.pipedrive.com/auth/login?return_url=https%3A%2F%2Foauth.pipedrive.com%2Foauth%2Fauthorize%3Fresponse_type%3Dcode%26client_id%3Dclearance-probe-inv",
+        "body_excerpt": null
+      },
+      "at": "2026-12-04T17:28:34.123Z"
+    },
+    {
+      "id": "P3",
+      "kind": "token_endpoint",
+      "target": "https://oauth.pipedrive.com/oauth/token",
+      "ok": true,
+      "summary": "Token endpoint is live and rejects fake credentials: HTTP 400 \"invalid_client\".",
+      "data": {
+        "status": 400,
+        "error": "invalid_client",
+        "body_excerpt": "{\"success\":false,\"message\":\"Invalid client: client is invalid\",\"error\":\"invalid_client\"}"
+      },
+      "at": "2026-12-04T17:28:34.123Z"
+    },
+    {
+      "id": "P4",
+      "kind": "developer_portal",
+      "target": "https://app.pipedrive.com/developer-hub",
+      "ok": true,
+      "summary": "Portal is reachable and redirects to a sign-in page (app.pipedrive.com). You need a provider account to create the app.",
+      "data": {
+        "status": 200,
+        "final_url": "https://app.pipedrive.com/auth/login?return_url=https%3A%2F%2Fapp.pipedrive.com%2Fdeveloper-hub"
+      },
+      "at": "2026-12-04T17:28:34.123Z"
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://pipedrive.readme.io/docs/marketplace-registering-the-app",
+      "title": "Registering a public app",
+      "kind": "official_docs",
+      "id": "S1",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://pipedrive.readme.io/docs/marketplace-registering-a-private-app",
+      "title": "Registering a private app",
+      "kind": "official_docs",
+      "id": "S2",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://pipedrive.readme.io/docs/marketplace-app-approval-process",
+      "title": "App approval process",
+      "kind": "official_docs",
+      "id": "S3",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://devcommunity.pipedrive.com/t/marketplace-app-review-timeline-2-weeks-no-updates-yet/20214",
+      "title": "Marketplace app review timeline - 2 weeks, no updates yet - App Development - Pipedrive Developers' Community",
+      "kind": "community_report",
+      "id": "S4",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://devcommunity.pipedrive.com/t/public-app-callpal-in-review-since-august-24-any-update/20746",
+      "title": "Public app \"CallPal\" in review since August 24 — any update? - App Development - Pipedrive Developers' Community",
+      "kind": "community_report",
+      "id": "S5",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://devcommunity.pipedrive.com/t/public-app-review-pending-for-2-months/20728",
+      "title": "Public App Review Pending for 2+ Months - App Development - Pipedrive Developers' Community",
+      "kind": "community_report",
+      "id": "S6",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://pipedrive.readme.io/docs/marketplace-scopes-and-permissions-explanations",
+      "title": "Scopes and permission explanations",
+      "kind": "official_docs",
+      "id": "S7",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://pipedrive.readme.io/docs/marketplace-oauth-authorization",
+      "title": "OAuth authorization",
+      "kind": "official_docs",
+      "id": "S8",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://developers.pipedrive.com/changelog/post/improved-security-for-access-tokens-related-to-oauth-20-1",
+      "title": "Improved security for access tokens related to OAuth 2.0",
+      "kind": "official_blog_or_forum",
+      "id": "S9",
+      "http_status": 200,
+      "reachable": "yes"
+    }
+  ],
+  "origin": "generated"
+}

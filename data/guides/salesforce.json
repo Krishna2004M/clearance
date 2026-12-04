@@ -809,7 +809,8 @@
     "The exact 2026 mechanics for external end-users authorizing an unpackaged/uninstalled External Client App remain unclear from official public docs. Confirm in a real customer sandbox whether admin installation or the “Approve Uninstalled Connected Apps” permission is required.",
     "Several Salesforce Help OAuth pages were not fully fetchable in the research pass even though snippets were available. Recheck OAuth endpoint, PKCE, refresh-token rotation, and External Client App settings in a browser before final implementation.",
     "The OIDC discovery/metadata endpoint was not confirmed for Salesforce hostnames. Use the documented OAuth endpoints directly unless you verify discovery for the specific issuer/hostname.",
-    "A universal default Salesforce access-token lifetime was not confirmed. Treat access-token expiry as org-policy controlled and rely on refresh-token handling."
+    "A universal default Salesforce access-token lifetime was not confirmed. Treat access-token expiry as org-policy controlled and rely on refresh-token handling.",
+    "P2 targets a per-tenant URL template (https://<hostname>/services/oauth2/token) and was not probed; claims that relied on it are sourced or inferred instead."
   ],
   "score": {
     "total": 3,
@@ -866,6 +867,7 @@
     "level": "high",
     "supported_pct": 96,
     "official_sources": 14,
+    "key_inferred": [],
     "tested": 0,
     "sourced": 50,
     "inferred": 2,
@@ -904,8 +906,9 @@
       "kind": "token_endpoint",
       "target": "https://<hostname>/services/oauth2/token",
       "ok": false,
-      "summary": "Could not reach endpoint: invalid URL",
-      "at": "2026-11-07T04:52:36.338Z"
+      "summary": "Not probed: the target is a per-tenant URL template, so there is no single endpoint to test.",
+      "at": "2026-11-07T04:52:36.338Z",
+      "not_probed": true
     },
     {
       "id": "P3",
