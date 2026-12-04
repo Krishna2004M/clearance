@@ -1,5 +1,6 @@
 // The Claude research and writer paths against a local mock API: no real key, no cost.
 process.env.CLEARANCE_NO_DOTENV = '1';
+process.env.SEED_PAGES = 'off'; // no live page reads in tests; seed tests pass a stub
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -149,7 +150,7 @@ test('a product the agent cannot identify stops before writing', async () => {
   await assert.rejects(generateGuide('asdfghjkl', () => {}, { llm }), /Couldn't identify "asdfghjkl"/);
 });
 
-test('cost and speed: research runs on Sonnet, the guide is written by Opus with live progress', async () => {
+test('both stages run on Opus 5.5, and the writer reports live progress', async () => {
   const events = [];
   const models = [];
   respond = (body) => {
@@ -159,9 +160,9 @@ test('cost and speed: research runs on Sonnet, the guide is written by Opus with
     return turns === 0 ? { content: [...search('s', 'q'), ...search('s2', 'q2'), fetchCall('f1', 'https://docs.acme.invalid/a'), fetchCall('f2', 'https://docs.acme.invalid/b'), fetchCall('f3', 'https://docs.acme.invalid/c')], stop_reason: 'tool_use' } : { content: [text(FINDINGS)] };
   };
   const doc = await generateGuide('Acme CRM', (e) => events.push(e), { llm });
-  assert.ok(models.filter(([s]) => s === 'research').every(([, m]) => m === 'claude-sonnet-5-5'));
+  assert.ok(models.filter(([s]) => s === 'research').every(([, m]) => m === 'claude-opus-5-5'));
   assert.deepEqual(models.filter(([s]) => s === 'writer').map(([, m]) => m), ['claude-opus-5-5']);
-  assert.equal(doc.models.research, 'claude-sonnet-5-5');
+  assert.equal(doc.models.research, 'claude-opus-5-5');
   assert.equal(doc.models.writer, 'claude-opus-5-5');
   assert.ok(events.some((e) => e.type === 'progress' && e.words > 0), 'the writer reports drafting progress');
 });

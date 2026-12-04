@@ -1,11 +1,12 @@
 // Google (Gemini) keys: chat through the OpenAI-compatible endpoint and Google Search through the
 // Interactions API, both against a local stand-in. No real key, no cost.
 process.env.CLEARANCE_NO_DOTENV = '1';
+process.env.SEED_PAGES = 'off'; // no live page reads in tests; seed tests pass a stub
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import { FINDINGS } from './helpers/mock-anthropic.js';
+import { FINDINGS, SEED, QUOTED } from './helpers/mock-anthropic.js';
 
 const GUIDE = JSON.parse(fs.readFileSync(new URL('./fixtures/guide.json', import.meta.url)));
 const { llmFromKey, chat } = await import('../lib/llm.js');
@@ -14,6 +15,7 @@ const { generateGuide } = await import('../lib/agent.js');
 let server, base;
 const requests = [];
 let reply = null; // override for error tests
+let findings = FINDINGS;
 const toolCall = (id, name, args) => ({ id, type: 'function', function: { name, arguments: JSON.stringify(args) } });
 const message = (m) => ({ choices: [{ message: { role: 'assistant', ...m } }], usage: { prompt_tokens: 10, completion_tokens: 10 } });
 
@@ -34,7 +36,7 @@ before(async () => {
       const turns = body.messages.filter((m) => m.role === 'assistant').length;
       if (turns === 0) return send(200, message({ content: null, tool_calls: [toolCall('c1', 'web_search', { query: 'acme oauth' })] }));
       if (turns === 1) return send(200, message({ content: null, tool_calls: ['a', 'b', 'c'].map((p, i) => toolCall(`f${i}`, 'fetch_page', { url: `https://docs.acme.invalid/${p}` })) }));
-      return send(200, message({ content: JSON.stringify(FINDINGS) }));
+      return send(200, message({ content: JSON.stringify(findings) }));
     });
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
@@ -79,6 +81,26 @@ test('a full run on a Google key: Gemini researches with Google Search and write
   const writer = chats.at(-1).body;
   assert.ok(writer.messages.some((m) => m.role === 'system' && /matching this JSON schema/.test(m.content)));
   assert.equal(writer.reasoning_effort, 'medium');
+});
+
+test('a Google key gets the same seeded pages and quote checks as Claude', async () => {
+  requests.length = 0;
+  reply = null;
+  findings = QUOTED;
+  try {
+    const doc = await generateGuide('Acme CRM', () => {}, { llm: llm(), seed: async () => [SEED] });
+    const first = requests.find((r) => r.url.endsWith('/chat/completions')).body;
+    assert.match(first.messages.find((m) => m.role === 'user').content, /already read these pages[\s\S]*10 business days/);
+    assert.equal(doc.models.provider, 'google');
+    assert.equal(doc.research.seeded_pages, 1);
+    assert.equal(doc.research.quotes.found, 1);
+    assert.equal(doc.research.quotes.not_found, 1);
+    const writer = requests.filter((r) => r.url.endsWith('/chat/completions')).at(-1).body;
+    const payload = JSON.parse(writer.messages.find((m) => m.role === 'user').content);
+    assert.equal(payload.findings.facts.find((f) => f.quote_check === 'not_found').source, null);
+  } finally {
+    findings = FINDINGS;
+  }
 });
 
 test('Google errors: a bad key and a used-up quota are clear and flagged as key problems', async () => {

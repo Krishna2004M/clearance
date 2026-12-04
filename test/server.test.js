@@ -61,6 +61,7 @@ before(async () => {
   kv = await startMockKv();
   Object.assign(process.env, {
     CLEARANCE_NO_DOTENV: '1',
+    SEED_PAGES: 'off',
     ANTHROPIC_API_KEY: SERVER_KEY,
     ANTHROPIC_BASE_URL: claude.url,
     GENERATED_DIR: tmp,

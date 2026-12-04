@@ -319,7 +319,7 @@ function card(g, i = 0) {
     <div class="card-top">${logo(g)}<div class="grow"><h3>${esc(g.name)}</h3><div class="cat">${esc(g.category)}</div></div>${levelPill(g.level, g.label)}</div>
     <p>${esc(g.one_liner)}</p>
     <div class="card-meta"><div>First login<b>${fmtMin(g.first_test_minutes)}</b></div><div>Approval wait<b>${fmtDays(...g.wait)}</b></div><div>To production<b>${fmtDays(...g.production_days)}</b></div></div>
-    <div class="card-foot">${reviewTag(g.production_review, g.wait[1])}${comp}${g.origin === 'generated' ? '<span class="tag">Generated live</span>' : ''}<span class="tag ${g.confidence === 'low' ? 'warn' : ''}" title="Share of claims that are tested or sourced">${g.confidence === 'low' ? 'draft · low confidence' : `confidence: ${esc(g.confidence)}`}</span></div>
+    <div class="card-foot">${reviewTag(g.production_review, g.wait[1])}${comp}${g.origin === 'generated' ? '<span class="tag">Generated live</span>' : g.origin === 'manual' ? '<span class="tag" title="Researched by hand from official docs; quotes, links and endpoints checked by code">Hand-researched</span>' : ''}<span class="tag ${g.confidence === 'low' ? 'warn' : ''}" title="Share of claims that are tested or sourced">${g.confidence === 'low' ? 'draft · low confidence' : `confidence: ${esc(g.confidence)}`}</span></div>
   </a>`;
 }
 
@@ -367,7 +367,7 @@ async function viewGuide(slug) {
       ${logo(card0, 'lg')}
       <div class="grow"><h1>${esc(g.app.name)}: OAuth app setup &amp; approval</h1>
         <div class="sub">${esc(g.app.one_liner)}</div>
-        <div class="small muted" style="margin-top:6px">${g.editorial?.length ? `<a href="#editorial" class="tag good" style="text-decoration:none">✓ Human-reviewed</a> ` : g.origin === 'generated' ? '<span class="tag">Generated live, not yet reviewed</span> ' : ''}Researched ${esc(g.generated_at.slice(0, 10))} · ${g.research.pages_read} pages read, ${g.probes.length} live probes, ${g.sources.length} sources checked · ${esc(g.models.research)} · ${g.generation_seconds}s</div>
+        <div class="small muted" style="margin-top:6px">${g.editorial?.length ? `<a href="#editorial" class="tag good" style="text-decoration:none">✓ Human-reviewed</a> ` : g.origin === 'generated' ? '<span class="tag">Generated live, not yet reviewed</span> ' : g.origin === 'manual' ? '<span class="tag" title="No model was used. A person read the official docs; code checked every quote against the page, probed the endpoints and checked every link.">Hand-researched, no model</span> ' : ''}Researched ${esc(g.generated_at.slice(0, 10))} · ${g.research.pages_read} pages read,${g.research.quotes?.checked ? ` ${g.research.quotes.found}/${g.research.quotes.checked} quotes matched the page,` : ''} ${g.probes.length} live probes, ${g.sources.length} sources checked · ${g.origin === 'manual' ? 'quotes, probes and links checked by code' : `${esc(g.models.research)} · ${g.generation_seconds}s`}</div>
       </div>
     </div>
     <div class="share" style="margin:-4px 0 20px">
@@ -422,7 +422,7 @@ async function viewGuide(slug) {
           <h3 style="font-size:14px;margin:18px 0 2px">Tested by the agent (live probes, ${esc(g.probes[0]?.at?.slice(0, 10) || '')})</h3>
           <div>${g.probes.map((p) => `<div class="probe" id="ref-${p.id}">${probeIcon(p)}<div><b>${p.id} · ${esc(p.kind.replace(/_/g, ' '))}</b> ${esc(p.summary)}<div class="tgt">${esc(p.target)}</div></div></div>`).join('') || '<p class="muted small">No endpoints to probe.</p>'}</div>
           <h3 style="font-size:14px;margin:18px 0 2px">Sources</h3>
-          <div>${g.sources.map((s) => `<div class="src" id="ref-${s.id}"><span class="id">${s.id}</span><span><a href="${safeUrl(s.url)}" target="_blank" rel="noopener">${esc(srcLabel(s))}</a> <span class="muted small">${esc(s.kind.replace(/_/g, ' '))}</span></span>${reach[s.reachable] || ''}</div>`).join('')}</div>
+          <div>${g.sources.map((s) => `<div class="src" id="ref-${s.id}"><span class="id">${s.id}</span><span><a href="${safeUrl(s.url)}" target="_blank" rel="noopener">${esc(srcLabel(s))}</a> <span class="muted small">${esc(s.kind.replace(/_/g, ' '))}</span></span><span class="src-tags">${reach[s.reachable] || ''}${s.quote_check === 'failed' ? '<span class="tag warn" title="None of the quotes cited from this page were found on it, so it does not back any claim">quotes not found</span>' : ''}</span></div>`).join('')}</div>
           ${g.uncertainties.length ? `<h3 style="font-size:14px;margin:18px 0 2px">Not verified / uncertain</h3><ul class="unc">${g.uncertainties.map((u) => `<li>${esc(u)}</li>`).join('')}</ul>` : ''}
           ${g.confidence.downgraded ? `<p class="small muted">The integrity check downgraded ${g.confidence.downgraded} claim label(s) because their cited evidence didn't hold up.</p>` : ''}
           ${g.editorial?.length ? `<h3 style="font-size:14px;margin:18px 0 2px" id="editorial">Human editorial review (${esc(g.reviewed_at.slice(0, 10))})</h3><p class="small muted" style="margin:0 0 6px">Where a reviewer overrode the agent's draft, and why.</p><ul class="unc">${g.editorial.map((e) => (e.note ? `<li>${esc(e.note)}</li>` : `<li><code>${esc(e.path)}</code>: <s>${esc(String(e.from).slice(0, 80))}</s> → <b>${esc(String(e.to).slice(0, 80))}</b>. ${esc(e.reason)}</li>`)).join('')}</ul>` : ''}
@@ -465,7 +465,7 @@ function viewGenerate(initial, force, rerunSlug = '') {
         <p class="keyalert" id="keyalert" role="alert" hidden></p>
         <label for="apikey" class="muted small">Anthropic (<code>sk-ant-…</code>), OpenAI (<code>sk-…</code>), OpenRouter (<code>sk-or-…</code>) or Google Gemini (<code>AIza…</code>)</label>
         <div class="key-row"><input type="password" id="apikey" placeholder="sk-… or AIza…" autocomplete="off" spellcheck="false" /><label class="remember small"><input type="checkbox" id="remember" /> Remember in this browser</label></div>
-        <p class="small muted"><span id="keynote"></span> Your key is used only for this run: sent to this server over HTTPS, then to the model provider. It's never stored on the server or written into guides. An Anthropic key researches with Claude Sonnet 5.5 and writes with Claude Opus 5.5; an OpenAI or OpenRouter key runs GPT-5.5; a Google key runs Gemini with Google Search.</p>
+        <p class="small muted"><span id="keynote"></span> Your key is used only for this run: sent to this server over HTTPS, then to the model provider. It's never stored on the server or written into guides. An Anthropic key runs Claude Opus 5.5; an OpenAI or OpenRouter key runs GPT-5.5; a Google key runs Gemini with Google Search.</p>
       </details>
       <div id="run"></div>
     </div>`;
@@ -493,7 +493,7 @@ function viewGenerate(initial, force, rerunSlug = '') {
   // Wait for the config before an auto-started run, or a server-key demo would ask for a key.
   const configReady = CONFIG.then((c) => {
     serverReady = !!(c.server_key && c.server_key_ok !== false);
-    const model = { anthropic: 'Claude Sonnet 5.5 + Opus 5.5', google: 'Gemini' }[c.provider] || 'GPT-5.5';
+    const model = { anthropic: 'Claude Opus 5.5', google: 'Gemini' }[c.provider] || 'GPT-5.5';
     if (serverReady) document.getElementById('keynote').textContent = `This demo runs on its own key (${model}, ${c.server_runs_per_ip_hour} free runs per hour per visitor). Add yours to skip that limit.`;
     else askForKey(c.server_key ? "This demo's API key isn't available right now. Paste your own key to generate a guide." : 'This demo has no API key of its own. Paste your own key to generate a guide.', false);
   }).catch(() => {});

@@ -302,6 +302,7 @@ table.scopes code { background: var(--surface-2); padding: 2px 6px; border-radiu
 .src:first-child { border-top: 0; }
 .src .id { font-family: var(--mono); font-size: 12px; color: var(--text-3); }
 .src a { word-break: break-word; }
+.src-tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .flash { animation: flash 1.6s ease; }
 @keyframes flash { 0%, 40% { background: var(--accent-soft); } 100% { background: transparent; } }
 .unc li { margin: 6px 0; font-size: 13.5px; color: var(--text-2); }

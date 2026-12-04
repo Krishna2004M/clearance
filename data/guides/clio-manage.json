@@ -1,0 +1,735 @@
+{
+  "slug": "clio-manage",
+  "schema_version": 1,
+  "generated_at": "2026-12-04T19:59:36.816Z",
+  "generation_seconds": 7,
+  "models": {
+    "provider": "none",
+    "research": "hand-researched from official docs, no model API",
+    "writer": "hand-written",
+    "web_search": "none"
+  },
+  "cost_usd": 0,
+  "input": "Clio Manage",
+  "app": {
+    "name": "Clio Manage",
+    "provider": "Clio (Themis Solutions Inc.)",
+    "website": "https://www.clio.com",
+    "category": "legal practice management",
+    "developer_portal_url": "https://developers.clio.com/",
+    "one_liner": "Moderate. Self-serve OAuth, but no sandbox, a reviewed developer account, and one app per region."
+  },
+  "oauth_supported": "yes",
+  "headline": "Moderate: creating a Clio Manage app is self-serve and OAuth works within an hour on a 7-day trial, but there is no sandbox, keeping a developer account needs Clio's approval, and US, EU, CA and AU each need their own account and app. Listing in the App Directory adds a security questionnaire and a recorded demo, and is optional for reaching customers directly.",
+  "factors": {
+    "production_review": {
+      "value": "optional_listing",
+      "detail": "Apps work through OAuth for any user who authorizes them; Clio's review (security questionnaire, demo) is part of getting listed in the App Directory.",
+      "evidence": {
+        "type": "inferred",
+        "refs": [
+          "S8",
+          "S7"
+        ]
+      }
+    },
+    "review_wait": {
+      "min_days": 1,
+      "max_days": 7,
+      "detail": "The one wait on the minimum path is Clio reviewing your free developer-account application after the 7-day trial. No turnaround is published; a paid Clio account skips it.",
+      "evidence": {
+        "type": "inferred",
+        "refs": [
+          "S5"
+        ]
+      }
+    },
+    "security_assessment": {
+      "value": "none",
+      "detail": "Clio's security and compliance questionnaire is asked during App Directory launch, not to make OAuth work.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S8",
+          "S9"
+        ]
+      }
+    },
+    "business_verification": {
+      "value": "no",
+      "detail": "No legal-entity or domain verification is described for creating an app or authorizing users.",
+      "evidence": {
+        "type": "inferred",
+        "refs": [
+          "S5"
+        ]
+      }
+    },
+    "gated_access": {
+      "value": "none",
+      "detail": "The developer account is free (after Clio reviews the request). Building against a firm's own account needs a paid Clio plan; EasyStart firms can't use apps.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S5",
+          "S7"
+        ]
+      }
+    },
+    "dev_mode_limits": {
+      "value": "other",
+      "detail": "No sandbox: test on a 7-day trial or developer account. Apps, tokens and accounts are per region (US, EU, CA, AU).",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S5",
+          "S6"
+        ]
+      }
+    },
+    "customer_admin_approval": {
+      "value": "no",
+      "detail": "Each user authorizes the app themselves; their Clio role still limits what data the API returns.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S3",
+          "S7"
+        ]
+      }
+    }
+  },
+  "effort": {
+    "time_to_first_test_minutes": 45,
+    "active_hours_min": 4,
+    "active_hours_max": 12,
+    "production_days_min": 2,
+    "production_days_max": 10,
+    "explanation": "Sign up for a trial, create the app, and run the code flow in under an hour. Most of the remaining work is handling regions (store each user's region with the token) and the 50 requests/minute peak limit. The calendar time is waiting for Clio to convert your trial into a free developer account. Add several weeks if you also want an App Directory listing (questionnaire, demo, listing form)."
+  },
+  "start_here": {
+    "action": "Sign up for a Clio Manage trial in each region you will serve",
+    "url": "https://docs.developers.clio.com/handbook/getting-started/get-a-developer-account",
+    "why": "There is no sandbox, and every region needs its own account and app, so set them up first."
+  },
+  "phases": [
+    {
+      "name": "Prepare",
+      "goal": "A Clio account to build and test in, in every region you need.",
+      "steps": [
+        {
+          "title": "Start a 7-day trial per region",
+          "detail": "Sign up for Clio Manage in US, EU, CA and/or AU. Use a separate email per region (developer+us@, developer+eu@ ...).",
+          "owner": "you",
+          "effort_minutes": 15,
+          "wait_days_max": null,
+          "url": "https://docs.developers.clio.com/handbook/getting-started/get-a-developer-account",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S5"
+            ]
+          }
+        },
+        {
+          "title": "Apply for a free developer account",
+          "detail": "Before the trial ends, apply so Clio converts the trial to a developer account you keep indefinitely. A firm with a paid Clio account can build private apps without this step.",
+          "owner": "you",
+          "effort_minutes": 10,
+          "wait_days_max": null,
+          "url": "https://www.clio.com/partnerships/developers/developer-intake/",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S5",
+              "S7"
+            ]
+          }
+        },
+        {
+          "title": "Clio reviews the developer-account request",
+          "detail": "Clio decides eligibility and converts the trial. No turnaround is published.",
+          "owner": "provider",
+          "effort_minutes": 0,
+          "wait_days_max": 7,
+          "url": null,
+          "evidence": {
+            "type": "inferred",
+            "refs": [
+              "S5"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Register the app",
+      "goal": "App key and secret with the right permissions.",
+      "steps": [
+        {
+          "title": "Create a Developer Application",
+          "detail": "In developers.clio.com (or eu./ca./au.), add name, website URL, redirect URIs and optional deauthorization callback URL; accept the Developer Terms. Copy the app key (client_id) and secret.",
+          "owner": "you",
+          "effort_minutes": 15,
+          "wait_days_max": null,
+          "url": "https://developers.clio.com/",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S2",
+              "S6",
+              "P4"
+            ]
+          }
+        },
+        {
+          "title": "Pick the smallest set of permissions",
+          "detail": "Choose read-only or read/write per resource (Matters, Contacts, Bills, Tasks...). Some endpoints need two permissions, such as Matters plus Contacts for relationships.",
+          "owner": "agent",
+          "effort_minutes": 20,
+          "wait_days_max": null,
+          "url": "https://docs.developers.clio.com/api-docs/clio-manage/permissions",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S3"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Build and test",
+      "goal": "Working OAuth and API calls on your test account.",
+      "steps": [
+        {
+          "title": "Implement the authorization code flow",
+          "detail": "Redirect to /oauth/authorize with client_id, response_type=code, redirect_uri, state (and redirect_on_decline=true so declines come back to you). Exchange the code within 10 minutes at /oauth/token as form-encoded POST.",
+          "owner": "agent",
+          "effort_minutes": 60,
+          "wait_days_max": null,
+          "url": "https://docs.developers.clio.com/api-docs/clio-manage/authorization",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S1"
+            ]
+          }
+        },
+        {
+          "title": "Store region with each token",
+          "detail": "Ask the user their region at connect time and use app.clio.com, eu.app.clio.com, ca.app.clio.com or au.app.clio.com for both OAuth and /api/v4 calls.",
+          "owner": "agent",
+          "effort_minutes": 45,
+          "wait_days_max": null,
+          "url": "https://docs.developers.clio.com/handbook/getting-started/regions",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S6"
+            ]
+          }
+        },
+        {
+          "title": "Handle refresh, deauthorization and rate limits",
+          "detail": "Access tokens last 30 days; refresh tokens don't expire, so encrypt them. Handle the deauthorization callback, and read X-RateLimit-* headers (50/min in peak hours, no custom increases).",
+          "owner": "agent",
+          "effort_minutes": 60,
+          "wait_days_max": null,
+          "url": "https://docs.developers.clio.com/api-docs/clio-manage/rate-limits",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S1",
+              "S4"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Optional: list in the App Directory",
+      "goal": "Discoverability inside Clio.",
+      "steps": [
+        {
+          "title": "Request the security and compliance questionnaire",
+          "detail": "Email api.partnerships@clio.com that you're ready to start listing; Clio's Application Security and Compliance team reviews your answers.",
+          "owner": "you",
+          "effort_minutes": 240,
+          "wait_days_max": null,
+          "url": "https://docs.developers.clio.com/handbook/launch-your-app",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S8"
+            ]
+          }
+        },
+        {
+          "title": "Send a pre-recorded demo, then fill the listing form",
+          "detail": "After security approval, email a recorded demo; API Partnerships then sends the listing form and a draft page for sign-off.",
+          "owner": "you",
+          "effort_minutes": 180,
+          "wait_days_max": null,
+          "url": "https://docs.developers.clio.com/handbook/launch-your-app",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S8"
+            ]
+          }
+        },
+        {
+          "title": "Clio reviews and publishes",
+          "detail": "Security review, demo review and listing draft each wait on Clio; no timeline is published.",
+          "owner": "provider",
+          "effort_minutes": 0,
+          "wait_days_max": 30,
+          "url": null,
+          "evidence": {
+            "type": "inferred",
+            "refs": [
+              "S8"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "item": "A Clio account per region",
+      "detail": "Trial, developer account or paid account in each of US, EU, CA, AU you serve, each with its own email.",
+      "when": "always",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S5",
+          "S2"
+        ]
+      }
+    },
+    {
+      "item": "Customers on a plan that allows apps",
+      "detail": "Apps, including private ones, don't work on the EasyStart tier.",
+      "when": "always",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S7"
+        ]
+      }
+    },
+    {
+      "item": "Security questionnaire and recorded demo",
+      "detail": "Only for an App Directory listing.",
+      "when": "for_listing",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S8"
+        ]
+      }
+    }
+  ],
+  "scopes": [
+    {
+      "scope": "Matters (read or read/write)",
+      "purpose": "Matters and related endpoints like Practice Areas.",
+      "tier": "basic",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S3"
+        ]
+      }
+    },
+    {
+      "scope": "Contacts (read or read/write)",
+      "purpose": "Contacts; with Matters, also Matter Clients and Relationships.",
+      "tier": "basic",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S3"
+        ]
+      }
+    },
+    {
+      "scope": "Bills (read or read/write)",
+      "purpose": "Billing data; also subject to each user's billing role.",
+      "tier": "unknown",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S3"
+        ]
+      }
+    }
+  ],
+  "gotchas": [
+    {
+      "title": "Every region is a separate app",
+      "detail": "A US app and token don't work for Canadian, EU or Australian firms; you need an account, app and app ID per region.",
+      "impact": "delay",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S6",
+          "S2"
+        ]
+      }
+    },
+    {
+      "title": "Permission changes need every user to reauthorize",
+      "detail": "Permissions are fixed when a user authorizes, even across refreshes. Adding a permission later means prompting users to connect again.",
+      "impact": "delay",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S3"
+        ]
+      }
+    },
+    {
+      "title": "User roles still redact data",
+      "detail": "Even with the right app permission, a user without billing capability gets 403 or redacted fields; only the firm admin can change that.",
+      "impact": "nuance",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S3"
+        ]
+      }
+    },
+    {
+      "title": "Low peak-hour rate limit",
+      "detail": "50 requests per minute per token during business hours, and Clio doesn't grant increases. Bulk syncs should run off-peak.",
+      "impact": "nuance",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S4"
+        ]
+      }
+    },
+    {
+      "title": "No sandbox",
+      "detail": "Test on your trial or developer account; don't test on customer accounts.",
+      "impact": "nuance",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S5",
+          "S9"
+        ]
+      }
+    }
+  ],
+  "blockers": [
+    {
+      "symptom": "401 Unauthorized with a token that just worked.",
+      "likely_cause": "Calling the wrong region, or the 30-day access token expired, or the user revoked access.",
+      "what_to_do": "Use the base URL for the user's region; refresh the token; if revoked, ask the user to reconnect.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S1",
+          "S6"
+        ]
+      }
+    },
+    {
+      "symptom": "403 ForbiddenError on an endpoint.",
+      "likely_cause": "The app lacks the permission, the user authorized before you added it, or the user's Clio role forbids the action.",
+      "what_to_do": "Add the permission in the developer portal and have users reauthorize; for role limits, the firm admin must change the user's role.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S3"
+        ]
+      }
+    },
+    {
+      "symptom": "Developer portal access ends after 7 days.",
+      "likely_cause": "The trial expired before your developer-account application was approved.",
+      "what_to_do": "Apply for the free developer account early in the trial.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S5"
+        ]
+      }
+    }
+  ],
+  "agent_split": {
+    "agent_can": [
+      "Implement the code flow, refresh, deauthorization callback and region routing",
+      "Map features to the smallest set of Clio permissions",
+      "Add rate-limit handling using X-RateLimit-* and Retry-After headers",
+      "Draft the App Directory security questionnaire answers from your policies"
+    ],
+    "you_must": [
+      "Sign up for trials per region with separate emails and apply for the developer account",
+      "Create the app in each regional developer portal and accept the Developer Terms",
+      "Record the demo and correspond with API Partnerships if you want a listing"
+    ]
+  },
+  "artifacts": [
+    {
+      "title": "Clio Manage OAuth .env template",
+      "kind": "env",
+      "content": "CLIO_CLIENT_ID=<APP_KEY>\nCLIO_CLIENT_SECRET=<APP_SECRET>\nCLIO_REDIRECT_URI=https://app.example.com/oauth/clio/callback\n# Region host: app.clio.com | eu.app.clio.com | ca.app.clio.com | au.app.clio.com\nCLIO_HOST=app.clio.com\nCLIO_AUTHORIZE_URL=https://${CLIO_HOST}/oauth/authorize\nCLIO_TOKEN_URL=https://${CLIO_HOST}/oauth/token\nCLIO_API_BASE=https://${CLIO_HOST}/api/v4",
+      "note": "One app key and secret per region."
+    },
+    {
+      "title": "Authorize link",
+      "kind": "url",
+      "content": "https://app.clio.com/oauth/authorize?response_type=code&client_id=<APP_KEY>&redirect_uri=<URL_ENCODED_REDIRECT>&state=<RANDOM_STATE>&redirect_on_decline=true",
+      "note": "Swap the host for EU, CA or AU users."
+    }
+  ],
+  "oauth": {
+    "authorize_url": "https://app.clio.com/oauth/authorize",
+    "token_url": "https://app.clio.com/oauth/token",
+    "pkce": "unknown",
+    "refresh_tokens": "Refresh tokens don't expire; refreshing returns a new access token (the sample response has no new refresh token). Users revoking access in Clio invalidates both.",
+    "access_token_lifetime": "30 days (expires_in 2592000). Authorization codes last 10 minutes.",
+    "evidence": {
+      "type": "tested",
+      "refs": [
+        "S1",
+        "P2",
+        "P3"
+      ]
+    }
+  },
+  "uncertainties": [
+    "Clio's docs describe review only as part of App Directory launch and say private apps aren't reviewed, but don't state outright that an unlisted, non-private app can serve any firm. Confirm with api.partnerships@clio.com before relying on it.",
+    "No turnaround is published for the developer-account application; 1 to 7 days is an estimate.",
+    "PKCE isn't mentioned in the docs; use a server-side secret."
+  ],
+  "score": {
+    "total": 3,
+    "max": 15,
+    "level": 2,
+    "label": "Moderate",
+    "blurb": "Self-serve with a few settings or limits to plan around.",
+    "breakdown": [
+      {
+        "key": "production_review",
+        "label": "Provider review before external users",
+        "value": "optional_listing",
+        "points": 1
+      },
+      {
+        "key": "review_wait",
+        "label": "Approval wait",
+        "value": "up to 7 days",
+        "points": 1
+      },
+      {
+        "key": "security_assessment",
+        "label": "Security assessment",
+        "value": "none",
+        "points": 0
+      },
+      {
+        "key": "business_verification",
+        "label": "Business / identity verification",
+        "value": "no",
+        "points": 0
+      },
+      {
+        "key": "gated_access",
+        "label": "Gated API access",
+        "value": "none",
+        "points": 0
+      },
+      {
+        "key": "dev_mode_limits",
+        "label": "Limits before approval",
+        "value": "other",
+        "points": 1
+      },
+      {
+        "key": "customer_admin_approval",
+        "label": "Customer admin approval",
+        "value": "no",
+        "points": 0
+      }
+    ]
+  },
+  "confidence": {
+    "level": "medium",
+    "supported_pct": 85,
+    "official_sources": 9,
+    "key_inferred": [
+      "production_review",
+      "review_wait"
+    ],
+    "tested": 1,
+    "sourced": 27,
+    "inferred": 5,
+    "downgraded": 0
+  },
+  "composio": {
+    "in_catalog": true,
+    "managed": false,
+    "toolkit": "clio_manage",
+    "name": "Clio Manage",
+    "logo": "https://logos.composio.dev/api/clio_manage",
+    "tool_count": 99
+  },
+  "research": {
+    "searches": 0,
+    "pages_read": 9,
+    "seeded_pages": 0,
+    "facts": 19,
+    "quotes": {
+      "checked": 19,
+      "found": 19,
+      "not_found": 0,
+      "page_not_read": 0,
+      "no_quote": 0
+    },
+    "open_questions": [
+      "Clio's docs don't say outright whether a non-private Clio Manage app can be authorized by other firms before it is listed in the App Directory.",
+      "No turnaround is published for the developer-account application or the listing review.",
+      "The docs don't mention PKCE."
+    ]
+  },
+  "probes": [
+    {
+      "id": "P1",
+      "kind": "discovery",
+      "target": "https://app.clio.com/.well-known/openid-configuration",
+      "ok": false,
+      "summary": "No OIDC/OAuth metadata document found at standard locations.",
+      "at": "2026-12-04T19:59:36.812Z"
+    },
+    {
+      "id": "P2",
+      "kind": "authorize_endpoint",
+      "target": "https://app.clio.com/oauth/authorize",
+      "ok": true,
+      "summary": "Endpoint is live and handles an unregistered client: HTTP 302 → redirects to app.clio.com/session/new.",
+      "data": {
+        "status": 302,
+        "location": "https://app.clio.com/session/new",
+        "body_excerpt": null
+      },
+      "at": "2026-12-04T19:59:36.814Z"
+    },
+    {
+      "id": "P3",
+      "kind": "token_endpoint",
+      "target": "https://app.clio.com/oauth/token",
+      "ok": true,
+      "summary": "Token endpoint is live and rejects fake credentials: HTTP 401 \"invalid_client\".",
+      "data": {
+        "status": 401,
+        "error": "invalid_client",
+        "body_excerpt": "{\"error\":\"invalid_client\",\"error_description\":\"The client identifier provided is invalid, the client failed to authenticate, the client did not include its cred"
+      },
+      "at": "2026-12-04T19:59:36.814Z"
+    },
+    {
+      "id": "P4",
+      "kind": "developer_portal",
+      "target": "https://developers.clio.com/",
+      "ok": true,
+      "summary": "Portal is reachable and redirects to a sign-in page (account.clio.com). You need a provider account to create the app.",
+      "data": {
+        "status": 200,
+        "final_url": "https://account.clio.com/login?login_challenge=461c5d913c1149c987d9d5c350771909"
+      },
+      "at": "2026-12-04T19:59:36.814Z"
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://docs.developers.clio.com/api-docs/clio-manage/authorization",
+      "title": "Clio Manage: Authorization",
+      "kind": "official_docs",
+      "id": "S1",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://docs.developers.clio.com/api-docs/clio-manage/applications",
+      "title": "Clio Manage: Create a Developer Application",
+      "kind": "official_docs",
+      "id": "S2",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://docs.developers.clio.com/api-docs/clio-manage/permissions",
+      "title": "Clio Manage: Permissions",
+      "kind": "official_docs",
+      "id": "S3",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://docs.developers.clio.com/api-docs/clio-manage/rate-limits",
+      "title": "Clio Manage: Rate Limits",
+      "kind": "official_docs",
+      "id": "S4",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://docs.developers.clio.com/handbook/getting-started/get-a-developer-account",
+      "title": "Clio: Get a Developer Account",
+      "kind": "official_docs",
+      "id": "S5",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://docs.developers.clio.com/handbook/getting-started/regions",
+      "title": "Clio: Regions",
+      "kind": "official_docs",
+      "id": "S6",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://docs.developers.clio.com/handbook/getting-started/building-private-apps",
+      "title": "Clio: Building private apps",
+      "kind": "official_docs",
+      "id": "S7",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://docs.developers.clio.com/handbook/launch-your-app",
+      "title": "Clio: Launch and Grow Your App",
+      "kind": "official_docs",
+      "id": "S8",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://docs.developers.clio.com/handbook/build-your-app",
+      "title": "Clio: Building your app",
+      "kind": "official_docs",
+      "id": "S9",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    }
+  ],
+  "origin": "manual",
+  "researched_at": "2026-12-04"
+}

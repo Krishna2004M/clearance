@@ -1,0 +1,812 @@
+{
+  "slug": "clover",
+  "schema_version": 1,
+  "generated_at": "2026-12-04T19:59:04.585Z",
+  "generation_seconds": 3,
+  "models": {
+    "provider": "none",
+    "research": "hand-researched from official docs, no model API",
+    "writer": "hand-written",
+    "web_search": "none"
+  },
+  "cost_usd": 0,
+  "input": "Clover (REST API, v2 OAuth)",
+  "app": {
+    "name": "Clover",
+    "provider": "Clover Network, LLC (Fiserv)",
+    "website": "https://www.clover.com",
+    "category": "point of sale & payments",
+    "developer_portal_url": "https://www.clover.com/global-developer-home",
+    "one_liner": "Hard. Sandbox is open, but production needs a verified developer identity and app approval, even for private apps."
+  },
+  "oauth_supported": "yes",
+  "headline": "Hard: you can build against a sandbox test merchant in an hour, but no app reaches a real merchant until Clover verifies your developer identity (ID documents, OFAC check) and approves the app through functional, legal/privacy and listing reviews. This applies to private, link-shared apps too, and Clover publishes no timeline.",
+  "factors": {
+    "production_review": {
+      "value": "required",
+      "detail": "Every app, including private apps shared by link, must be approved in production before merchants can install it.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S6",
+          "S5",
+          "S7"
+        ]
+      }
+    },
+    "review_wait": {
+      "min_days": 7,
+      "max_days": 42,
+      "detail": "Two waits: developer-account verification, then functional, legal/privacy and listing reviews. Clover says timelines vary and publishes none; this range is an estimate.",
+      "evidence": {
+        "type": "inferred",
+        "refs": [
+          "S8",
+          "S4"
+        ]
+      }
+    },
+    "security_assessment": {
+      "value": "none",
+      "detail": "No third-party security audit; review covers functionality, legal and privacy, and permission justifications.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S7",
+          "S9"
+        ]
+      }
+    },
+    "business_verification": {
+      "value": "yes",
+      "detail": "Production developer account needs identity verification (ID, proof of address), EIN/tax ID for businesses, and an OFAC check repeated monthly.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S4"
+        ]
+      }
+    },
+    "gated_access": {
+      "value": "none",
+      "detail": "Creating a developer account and building in the sandbox is open; approval is counted under review and verification.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S4"
+        ]
+      }
+    },
+    "dev_mode_limits": {
+      "value": "other",
+      "detail": "Unapproved apps run only in the sandbox with test merchants; the app must be recreated in production and approved before real merchants install it.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S6",
+          "S4"
+        ]
+      }
+    },
+    "customer_admin_approval": {
+      "value": "no",
+      "detail": "The merchant installs the app and approves its permissions themselves; some healthcare merchant categories are blocked from apps using customer or inventory data.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S9"
+        ]
+      }
+    }
+  },
+  "effort": {
+    "time_to_first_test_minutes": 60,
+    "active_hours_min": 8,
+    "active_hours_max": 24,
+    "production_days_min": 10,
+    "production_days_max": 45,
+    "explanation": "The sandbox is self-serve: create the app, set the Site URL and Alternate Launch Path, install it on a test merchant and get a token pair. Hands-on time goes into the expiring-token logic (single-use refresh, recovery tokens), permission justifications and the functional video. Calendar time is Clover's identity verification (documents due within 10 business days of their request) and the multi-stage app review, which has no published timeline."
+  },
+  "start_here": {
+    "action": "Submit your production developer account for verification while you build in the sandbox",
+    "url": "https://docs.clover.com/dev/docs/submit-global-developer-account-for-approval",
+    "why": "App approval can't start until the account is verified, and verification can run in parallel with sandbox work."
+  },
+  "phases": [
+    {
+      "name": "Prepare",
+      "goal": "A developer account and a sandbox app.",
+      "steps": [
+        {
+          "title": "Create a Global Developer account",
+          "detail": "Sign up on the Global Developer Dashboard. The Sandbox toggle switches between sandbox and production.",
+          "owner": "you",
+          "effort_minutes": 15,
+          "wait_days_max": null,
+          "url": "https://www.clover.com/global-developer-home",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S4",
+              "P4"
+            ]
+          }
+        },
+        {
+          "title": "Submit the production developer account for verification",
+          "detail": "As the account owner, open Developer Settings in production and fill Account Details (Individual or Business with EIN and legal name), Identity Verification (name, date of birth, home address) and Contact Info, then accept the Developer Agreement.",
+          "owner": "you",
+          "effort_minutes": 30,
+          "wait_days_max": null,
+          "url": "https://docs.clover.com/dev/docs/submit-global-developer-account-for-approval",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S4"
+            ]
+          }
+        },
+        {
+          "title": "Send identity documents if asked",
+          "detail": "Clover may email a secure upload link for ID and proof of address (and business documents). Reply within 10 business days or the application may be rejected.",
+          "owner": "you",
+          "effort_minutes": 30,
+          "wait_days_max": null,
+          "url": null,
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S4"
+            ]
+          }
+        },
+        {
+          "title": "Clover verifies the developer account",
+          "detail": "Includes an OFAC check; status changes to Account Verified.",
+          "owner": "provider",
+          "effort_minutes": 0,
+          "wait_days_max": 14,
+          "url": null,
+          "evidence": {
+            "type": "inferred",
+            "refs": [
+              "S4"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Build in the sandbox",
+      "goal": "OAuth working for a test merchant.",
+      "steps": [
+        {
+          "title": "Create the app and set permissions with justifications",
+          "detail": "Create a web app (public or private), choose countries, and request only the Read/Write permissions you need, each with a written justification.",
+          "owner": "you",
+          "effort_minutes": 30,
+          "wait_days_max": null,
+          "url": "https://docs.clover.com/dev/docs/permissions",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S9",
+              "S6"
+            ]
+          }
+        },
+        {
+          "title": "Set Site URL and Alternate Launch Path",
+          "detail": "On Edit REST Configuration set the Site URL and the Alternate Launch Path (same base domain). Any redirect_uri must be a subpath of the Site URL.",
+          "owner": "agent",
+          "effort_minutes": 15,
+          "wait_days_max": null,
+          "url": "https://docs.clover.com/dev/docs/oauth-flows-in-clover",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S1"
+            ]
+          }
+        },
+        {
+          "title": "Implement the v2/OAuth flow",
+          "detail": "Call /oauth/v2/authorize, receive code and merchant_id, then POST client_id, client_secret and code to /oauth/v2/token (or code_verifier for low-trust PKCE apps).",
+          "owner": "agent",
+          "effort_minutes": 90,
+          "wait_days_max": null,
+          "url": "https://docs.clover.com/dev/docs/generate-expiring-tokens-using-v2-oauth-flow",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S2"
+            ]
+          }
+        },
+        {
+          "title": "Handle single-use refresh and recovery",
+          "detail": "Refresh at /oauth/v2/refresh before expiry and persist the new pair immediately; high-trust apps can recover a lost token at /oauth/v2/recovery within 2 weeks. Use no_refresh_token for login-only use to avoid the per-merchant refresh-token cap.",
+          "owner": "agent",
+          "effort_minutes": 90,
+          "wait_days_max": null,
+          "url": "https://docs.clover.com/dev/docs/refresh-access-tokens",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S3"
+            ]
+          }
+        },
+        {
+          "title": "Install on a test merchant and test",
+          "detail": "From the test Merchant Dashboard, open your app in the App Market, click Connect and confirm you get a token pair.",
+          "owner": "you",
+          "effort_minutes": 20,
+          "wait_days_max": null,
+          "url": "https://docs.clover.com/dev/docs/generate-expiring-tokens-using-v2-oauth-flow",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S2"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get approved",
+      "goal": "An approved production app.",
+      "steps": [
+        {
+          "title": "Recreate the app in production",
+          "detail": "Sandbox apps don't carry over: recreate the app, settings and permissions in production with a subscription country.",
+          "owner": "you",
+          "effort_minutes": 45,
+          "wait_days_max": null,
+          "url": "https://docs.clover.com/dev/docs/gdp-work-with-private-apps",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S6",
+              "S5"
+            ]
+          }
+        },
+        {
+          "title": "Record the functional video and description",
+          "detail": "Show the app's workflow and merchant benefit; add the URL and description under Functional Review on the app Overview page.",
+          "owner": "you",
+          "effort_minutes": 120,
+          "wait_days_max": null,
+          "url": "https://docs.clover.com/dev/docs/gdp-submit-your-app-for-approval",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S5"
+            ]
+          }
+        },
+        {
+          "title": "Complete the Submission Checklist and submit",
+          "detail": "Finish App Settings, Market Listing and App Releases tasks, preview in the App Market, then Submit for Approval. Status shows Pending.",
+          "owner": "you",
+          "effort_minutes": 60,
+          "wait_days_max": null,
+          "url": "https://docs.clover.com/dev/docs/gdp-submit-your-app-for-approval",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S5"
+            ]
+          }
+        },
+        {
+          "title": "Functional, legal/privacy and listing reviews",
+          "detail": "Clover installs the app on a production test merchant and reviews it. For status, email Developer Relations with your App ID.",
+          "owner": "provider",
+          "effort_minutes": 0,
+          "wait_days_max": 30,
+          "url": "https://docs.clover.com/dev/docs/clover-functional-review-playbook",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S7",
+              "S8"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Launch",
+      "goal": "Merchants connected.",
+      "steps": [
+        {
+          "title": "Publish or share the private install link",
+          "detail": "Public apps appear in the App Market. Private apps are shared with merchants via https://www.clover.com/oauth/authorize?client_id={APPID} (www.eu. / www.la. for other regions).",
+          "owner": "you",
+          "effort_minutes": 10,
+          "wait_days_max": null,
+          "url": "https://docs.clover.com/dev/docs/gdp-work-with-private-apps",
+          "evidence": {
+            "type": "sourced",
+            "refs": [
+              "S6"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "item": "Verified production developer account",
+      "detail": "Identity verification, EIN/tax ID for businesses, Developer Agreement accepted by the account owner, OFAC check.",
+      "when": "before_review",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S4"
+        ]
+      }
+    },
+    {
+      "item": "Functional video and description",
+      "detail": "Required with every app submission.",
+      "when": "before_review",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S5"
+        ]
+      }
+    },
+    {
+      "item": "Permission justifications",
+      "detail": "A clear reason for each Read/Write permission requested.",
+      "when": "before_review",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S9"
+        ]
+      }
+    },
+    {
+      "item": "Alternate Launch Path",
+      "detail": "Needed for OAuth started from the Merchant Dashboard or App Market, including private apps.",
+      "when": "always",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S1",
+          "S6"
+        ]
+      }
+    }
+  ],
+  "scopes": [
+    {
+      "scope": "Read merchant",
+      "purpose": "Basic merchant properties such as address.",
+      "tier": "basic",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S9"
+        ]
+      }
+    },
+    {
+      "scope": "Read orders / Write orders",
+      "purpose": "Order history, line items, new orders.",
+      "tier": "basic",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S9"
+        ]
+      }
+    },
+    {
+      "scope": "Read customers / Write customers",
+      "purpose": "Customer records; contains PII and is blocked for some healthcare merchants.",
+      "tier": "sensitive",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S9"
+        ]
+      }
+    },
+    {
+      "scope": "Read payments / Write payments",
+      "purpose": "Payment records for orders.",
+      "tier": "sensitive",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S9"
+        ]
+      }
+    }
+  ],
+  "gotchas": [
+    {
+      "title": "Private apps still need approval",
+      "detail": "A private app is only shareable by link after it is approved in production, so there is no review-free path to real merchants.",
+      "impact": "blocker",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S6"
+        ]
+      }
+    },
+    {
+      "title": "Permission changes force a reinstall",
+      "detail": "Merchants must uninstall and reinstall for new permissions to apply, so request what you need before launch.",
+      "impact": "delay",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S8",
+          "S9"
+        ]
+      }
+    },
+    {
+      "title": "Single-use refresh tokens with a per-merchant cap",
+      "detail": "Each refresh invalidates the old token, and too many active refresh tokens invalidate older ones. Persist every new pair before using it.",
+      "impact": "delay",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S3",
+          "S1"
+        ]
+      }
+    },
+    {
+      "title": "Sandbox apps don't carry over",
+      "detail": "You recreate the app in production, with a new App ID and secret.",
+      "impact": "nuance",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S6"
+        ]
+      }
+    },
+    {
+      "title": "Regional hosts",
+      "detail": "NA, EU and LATAM use different authorize and token hosts; LATAM developers can't bill merchants for apps.",
+      "impact": "nuance",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S2",
+          "S6"
+        ]
+      }
+    }
+  ],
+  "blockers": [
+    {
+      "symptom": "Submit for Approval is greyed out.",
+      "likely_cause": "Tasks on the Submission Checklist are incomplete, or the developer account isn't verified.",
+      "what_to_do": "Finish each checklist task and confirm Developer Settings shows Account Verified.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S5",
+          "S4"
+        ]
+      }
+    },
+    {
+      "symptom": "App denied with no feedback.",
+      "likely_cause": "Clover's rejection email may have been filtered.",
+      "what_to_do": "Reply to the rejection thread, allowlist Clover's domain, and review the developer agreement and App Market policies.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S8"
+        ]
+      }
+    },
+    {
+      "symptom": "401 after refreshing a token.",
+      "likely_cause": "A refresh token was reused or invalidated by the per-merchant cap.",
+      "what_to_do": "For high-trust apps, call /oauth/v2/recovery with the previous refresh token within 2 weeks; otherwise rerun OAuth.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S3"
+        ]
+      }
+    },
+    {
+      "symptom": "Healthcare merchant can't install the app.",
+      "likely_cause": "Their merchant category is HIPAA-restricted and the app requests customer or inventory permissions.",
+      "what_to_do": "Drop those permissions for that use case or accept the restriction.",
+      "evidence": {
+        "type": "sourced",
+        "refs": [
+          "S9"
+        ]
+      }
+    }
+  ],
+  "agent_split": {
+    "agent_can": [
+      "Implement v2/OAuth with PKCE or client secret, single-use refresh and recovery",
+      "Configure Site URL, Alternate Launch Path and redirect handling",
+      "Draft permission justifications and the functional description",
+      "Build the per-region host configuration"
+    ],
+    "you_must": [
+      "Verify the developer account as owner: identity, address, tax ID and documents",
+      "Record the functional video and complete the market listing",
+      "Correspond with Clover Developer Relations about approval status"
+    ]
+  },
+  "artifacts": [
+    {
+      "title": "Clover OAuth .env template",
+      "kind": "env",
+      "content": "CLOVER_APP_ID=<APP_ID>\nCLOVER_APP_SECRET=<APP_SECRET>\nCLOVER_SITE_URL=https://app.example.com/clover\n# sandbox: sandbox.dev.clover.com / apisandbox.dev.clover.com\n# NA: www.clover.com / api.clover.com  EU: www.eu.clover.com / api.eu.clover.com  LATAM: www.la.clover.com / api.la.clover.com\nCLOVER_AUTHORIZE_URL=https://www.clover.com/oauth/v2/authorize\nCLOVER_TOKEN_URL=https://api.clover.com/oauth/v2/token\nCLOVER_REFRESH_URL=https://api.clover.com/oauth/v2/refresh",
+      "note": "Production credentials differ from sandbox ones; you recreate the app."
+    },
+    {
+      "title": "Private app install link",
+      "kind": "url",
+      "content": "https://www.clover.com/oauth/authorize?client_id=<APP_ID>",
+      "note": "Works only after the app is approved in production."
+    }
+  ],
+  "oauth": {
+    "authorize_url": "https://www.clover.com/oauth/v2/authorize",
+    "token_url": "https://api.clover.com/oauth/v2/token",
+    "pkce": "supported",
+    "refresh_tokens": "Single-use refresh tokens at /oauth/v2/refresh; each refresh returns a new pair. Active refresh tokens per merchant are capped; high-trust apps can recover with the previous token for up to 2 weeks.",
+    "access_token_lifetime": "Short-lived and variable; read access_token_expiration (Unix time) from each response.",
+    "evidence": {
+      "type": "tested",
+      "refs": [
+        "S1",
+        "S2",
+        "S3",
+        "P2",
+        "P3"
+      ]
+    }
+  },
+  "uncertainties": [
+    "Clover publishes no timeline for account verification or app approval; the 7 to 42 day range is an estimate. Email Developer Relations with your App ID for status.",
+    "Exact token lifetimes aren't documented as fixed values; rely on the expiration fields in each response.",
+    "The OAuth URL table lists NA, EU and LATAM production hosts; confirm Asia Pacific hosts in the dashboard."
+  ],
+  "score": {
+    "total": 7,
+    "max": 15,
+    "level": 4,
+    "label": "Hard",
+    "blurb": "Formal review, verification, paid tiers or gated access stand between you and external users.",
+    "breakdown": [
+      {
+        "key": "production_review",
+        "label": "Provider review before external users",
+        "value": "required",
+        "points": 3
+      },
+      {
+        "key": "review_wait",
+        "label": "Approval wait",
+        "value": "up to 42 days",
+        "points": 2
+      },
+      {
+        "key": "security_assessment",
+        "label": "Security assessment",
+        "value": "none",
+        "points": 0
+      },
+      {
+        "key": "business_verification",
+        "label": "Business / identity verification",
+        "value": "yes",
+        "points": 1
+      },
+      {
+        "key": "gated_access",
+        "label": "Gated API access",
+        "value": "none",
+        "points": 0
+      },
+      {
+        "key": "dev_mode_limits",
+        "label": "Limits before approval",
+        "value": "other",
+        "points": 1
+      },
+      {
+        "key": "customer_admin_approval",
+        "label": "Customer admin approval",
+        "value": "no",
+        "points": 0
+      }
+    ]
+  },
+  "confidence": {
+    "level": "medium",
+    "supported_pct": 95,
+    "official_sources": 9,
+    "key_inferred": [
+      "review_wait"
+    ],
+    "tested": 1,
+    "sourced": 36,
+    "inferred": 2,
+    "downgraded": 0
+  },
+  "composio": {
+    "in_catalog": true,
+    "managed": false,
+    "toolkit": "clover",
+    "name": "Clover",
+    "logo": "https://logos.composio.dev/api/clover",
+    "tool_count": 209
+  },
+  "research": {
+    "searches": 0,
+    "pages_read": 9,
+    "seeded_pages": 0,
+    "facts": 20,
+    "quotes": {
+      "checked": 20,
+      "found": 20,
+      "not_found": 0,
+      "page_not_read": 0,
+      "no_quote": 0
+    },
+    "open_questions": [
+      "Clover publishes no timeline for developer-account verification or app approval.",
+      "The exact access and refresh token lifetimes aren't fixed; Clover returns expiry timestamps per token.",
+      "Asia Pacific production OAuth hosts aren't listed in the URL table."
+    ]
+  },
+  "probes": [
+    {
+      "id": "P1",
+      "kind": "discovery",
+      "target": "https://www.clover.com/.well-known/openid-configuration",
+      "ok": false,
+      "summary": "No OIDC/OAuth metadata document found at standard locations.",
+      "at": "2026-12-04T19:59:04.584Z"
+    },
+    {
+      "id": "P2",
+      "kind": "authorize_endpoint",
+      "target": "https://www.clover.com/oauth/v2/authorize",
+      "ok": true,
+      "summary": "Endpoint is live and handles an unregistered client: HTTP 200.",
+      "data": {
+        "status": 200,
+        "location": null,
+        "body_excerpt": "Clover"
+      },
+      "at": "2026-12-04T19:59:04.584Z"
+    },
+    {
+      "id": "P3",
+      "kind": "token_endpoint",
+      "target": "https://api.clover.com/oauth/v2/token",
+      "ok": true,
+      "summary": "Token endpoint is live and rejects fake credentials: HTTP 415 \"Unsupported Media Type\".",
+      "data": {
+        "status": 415,
+        "error": "Unsupported Media Type",
+        "body_excerpt": "{\"timestamp\":1796414343240,\"status\":415,\"error\":\"Unsupported Media Type\",\"message\":\"Content-Type 'application/x-www-form-urlencoded' is not supported.\",\"path\":\""
+      },
+      "at": "2026-12-04T19:59:04.584Z"
+    },
+    {
+      "id": "P4",
+      "kind": "developer_portal",
+      "target": "https://www.clover.com/global-developer-home",
+      "ok": true,
+      "summary": "Portal is reachable (HTTP 200).",
+      "data": {
+        "status": 200,
+        "final_url": "https://www.clover.com/global-developer-home"
+      },
+      "at": "2026-12-04T19:59:04.584Z"
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://docs.clover.com/dev/docs/oauth-flows-in-clover",
+      "title": "Clover OAuth flow overview",
+      "kind": "official_docs",
+      "id": "S1",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://docs.clover.com/dev/docs/generate-expiring-tokens-using-v2-oauth-flow",
+      "title": "Clover: Generate OAuth expiring (access and refresh) token",
+      "kind": "official_docs",
+      "id": "S2",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://docs.clover.com/dev/docs/refresh-access-tokens",
+      "title": "Clover: Use refresh token to generate new expiring token",
+      "kind": "official_docs",
+      "id": "S3",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://docs.clover.com/dev/docs/submit-global-developer-account-for-approval",
+      "title": "Clover: Submit global developer account for approval",
+      "kind": "official_docs",
+      "id": "S4",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://docs.clover.com/dev/docs/gdp-submit-your-app-for-approval",
+      "title": "Clover: Submit your app for approval",
+      "kind": "official_docs",
+      "id": "S5",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://docs.clover.com/dev/docs/gdp-work-with-private-apps",
+      "title": "Clover: Work with private apps",
+      "kind": "official_docs",
+      "id": "S6",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://docs.clover.com/dev/docs/clover-functional-review-playbook",
+      "title": "Clover: Functional review playbook",
+      "kind": "official_docs",
+      "id": "S7",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://docs.clover.com/dev/docs/app-approval-and-app-market-faqs",
+      "title": "Clover: App approval and App Market FAQs",
+      "kind": "official_docs",
+      "id": "S8",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    },
+    {
+      "url": "https://docs.clover.com/dev/docs/permissions",
+      "title": "Clover: Set app permissions",
+      "kind": "official_docs",
+      "id": "S9",
+      "quote_check": "passed",
+      "http_status": 200,
+      "reachable": "yes"
+    }
+  ],
+  "origin": "manual",
+  "researched_at": "2026-12-04"
+}

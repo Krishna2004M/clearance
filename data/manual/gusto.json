@@ -1,0 +1,710 @@
+{
+  "slug": "gusto",
+  "input": "Gusto (App Integrations API)",
+  "researched_at": "2026-12-04",
+  "sources": [
+    {
+      "url": "https://docs.gusto.com/app-integrations/docs/introduction",
+      "title": "Gusto App Integrations: Introduction"
+    },
+    {
+      "url": "https://docs.gusto.com/app-integrations/docs/oauth2",
+      "title": "Gusto: OAuth2"
+    },
+    {
+      "url": "https://docs.gusto.com/app-integrations/docs/security-review",
+      "title": "Gusto: Security Review"
+    },
+    {
+      "url": "https://docs.gusto.com/app-integrations/docs/scopes",
+      "title": "Gusto: Scopes"
+    },
+    {
+      "url": "https://docs.gusto.com/app-integrations/docs/rate-limits",
+      "title": "Gusto: Rate Limits"
+    }
+  ],
+  "facts": [
+    {
+      "topic": "pricing_access",
+      "claim": "The API is limited to Gusto partners.",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/introduction",
+      "source_kind": "official_docs",
+      "quote": "The Gusto API is currently restricted to Gusto App Integration and Embedded Payroll partners."
+    },
+    {
+      "topic": "review",
+      "claim": "Production access is gated and not every application is approved.",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/introduction",
+      "source_kind": "official_docs",
+      "quote": "Production access is gated, and not all applications are approved."
+    },
+    {
+      "topic": "review",
+      "claim": "Production keys need a QA review and an approved Production Pre-Approval.",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/introduction",
+      "source_kind": "official_docs",
+      "quote": "Gusto requires a quality review (\"QA\") and an approved Production Pre-Approval application for all builds using our API before we issue production keys."
+    },
+    {
+      "topic": "pricing_access",
+      "claim": "Early-stage products are not currently supported.",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/introduction",
+      "source_kind": "official_docs",
+      "quote": "Early-stage products still establishing a track record of serving small businesses."
+    },
+    {
+      "topic": "registration",
+      "claim": "Portal keys work only in the sandbox at api.gusto-demo.com.",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/introduction",
+      "source_kind": "official_docs",
+      "quote": "are for our sandbox environment only"
+    },
+    {
+      "topic": "limits",
+      "claim": "No demo or test accounts are allowed in production.",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/introduction",
+      "source_kind": "official_docs",
+      "quote": "we cannot support demo or test accounts in production at this time"
+    },
+    {
+      "topic": "registration",
+      "claim": "Changing a production redirect URI means emailing Gusto.",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/introduction",
+      "source_kind": "official_docs",
+      "quote": "To change the redirect for your Production Application, please reach out to"
+    },
+    {
+      "topic": "verification",
+      "claim": "A Security Review is required even when integrating through a unified API partner.",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/security-review",
+      "source_kind": "official_docs",
+      "quote": "an approved Production Pre-Approval and subsequent Security Review is required"
+    },
+    {
+      "topic": "verification",
+      "claim": "The Security Review asks for SOC 2 Type 2, ISO 27001 or PCI DSS reports.",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/security-review",
+      "source_kind": "official_docs",
+      "quote": "SOC 2 Type 2, ISO 27001 + SOA, PCI DSS etc."
+    },
+    {
+      "topic": "verification",
+      "claim": "Penetration test reports are requested.",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/security-review",
+      "source_kind": "official_docs",
+      "quote": "Penetration test report(s)"
+    },
+    {
+      "topic": "review",
+      "claim": "Partnerships reviews the application first, then the GRC team runs the Security Review.",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/security-review",
+      "source_kind": "official_docs",
+      "quote": "Our Partnerships team will review your application and if approved, our GRC team will then kick off your Security Review."
+    },
+    {
+      "topic": "distribution",
+      "claim": "The same gate applies via unified API partners.",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/security-review",
+      "source_kind": "official_docs",
+      "quote": "integrating with Gusto directly or via one of our approved Unified API partners"
+    },
+    {
+      "topic": "admin_consent",
+      "claim": "Only primary or full-access admins can authorize an app.",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/oauth2",
+      "source_kind": "official_docs",
+      "quote": "Only primary admins or full access admins on the Gusto account can enable and authenticate a new"
+    },
+    {
+      "topic": "tokens",
+      "claim": "Each access token covers one company (strict access since v2023-05-01).",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/oauth2",
+      "source_kind": "official_docs",
+      "quote": "restricts an access token to only one company"
+    },
+    {
+      "topic": "tokens",
+      "claim": "Access tokens last 2 hours.",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/oauth2",
+      "source_kind": "official_docs",
+      "quote": "Access tokens expire 2 hours after they are issued."
+    },
+    {
+      "topic": "tokens",
+      "claim": "Refresh tokens never expire but work only once.",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/oauth2",
+      "source_kind": "official_docs",
+      "quote": "Expiration Time: Never (invalid after one use)"
+    },
+    {
+      "topic": "scopes",
+      "claim": "Gusto assigns scopes during review and rejects calls outside them in production.",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/scopes",
+      "source_kind": "official_docs",
+      "quote": "Any API call made outside of your assigned scope in production will be rejected."
+    },
+    {
+      "topic": "limits",
+      "claim": "Rate limit is 200 requests per minute per OAuth grant.",
+      "source_url": "https://docs.gusto.com/app-integrations/docs/rate-limits",
+      "source_kind": "official_docs",
+      "quote": "The Gusto API rate limit is currently 200 requests per minute."
+    }
+  ],
+  "open_questions": [
+    "Gusto publishes no timeline for Production Pre-Approval, the Security Review or the QA review.",
+    "The docs don't mention PKCE.",
+    "It isn't stated whether Composio is one of Gusto's approved Unified API partners."
+  ],
+  "guide": {
+    "app": {
+      "name": "Gusto",
+      "provider": "Gusto, Inc.",
+      "website": "https://gusto.com",
+      "category": "payroll & HR",
+      "developer_portal_url": "https://dev.gusto.com/",
+      "one_liner": "Very hard. Partner-only API: pre-approval, a security review with audit evidence, and QA before any production keys."
+    },
+    "oauth_supported": "yes",
+    "headline": "Very hard: Gusto's API is restricted to approved partners, and production keys only come after Production Pre-Approval, a Security Review (SOC 2 / ISO 27001 or equivalent evidence) and a QA review. Building in the sandbox takes an hour; reaching production typically takes months, and Gusto says not every application is approved.",
+    "factors": {
+      "production_review": {
+        "value": "required",
+        "detail": "No production keys until Gusto approves Production Pre-Approval and a QA review of your build. Sandbox keys only reach api.gusto-demo.com.",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S1"
+          ]
+        }
+      },
+      "review_wait": {
+        "min_days": 30,
+        "max_days": 120,
+        "detail": "No timeline published. Three sequential gates (Partnerships pre-approval, GRC security review, QA) each wait on Gusto; one to four months is an estimate, not a published figure.",
+        "evidence": {
+          "type": "inferred",
+          "refs": [
+            "S1",
+            "S3"
+          ]
+        }
+      },
+      "security_assessment": {
+        "value": "required",
+        "detail": "Security Review by Gusto's GRC team: audit reports (SOC 2 Type 2, ISO 27001, PCI DSS), pen test reports and security policies.",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S3"
+          ]
+        }
+      },
+      "business_verification": {
+        "value": "yes",
+        "detail": "Pre-approval vets your company: you must be a software product serving businesses; early-stage products and own-company use are not supported.",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S1"
+          ]
+        }
+      },
+      "gated_access": {
+        "value": "partner_program",
+        "detail": "The API is restricted to Gusto App Integration and Embedded Payroll partners; you apply before you can launch.",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S1"
+          ]
+        }
+      },
+      "dev_mode_limits": {
+        "value": "other",
+        "detail": "Before approval you only have sandbox keys and auto-generated demo companies; no test accounts are allowed in production afterwards.",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S1"
+          ]
+        }
+      },
+      "customer_admin_approval": {
+        "value": "usually",
+        "detail": "Only a company's primary admin or a full-access admin can authorize your app, once per company.",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S2"
+          ]
+        }
+      }
+    },
+    "effort": {
+      "time_to_first_test_minutes": 45,
+      "active_hours_min": 40,
+      "active_hours_max": 120,
+      "production_days_min": 30,
+      "production_days_max": 120,
+      "explanation": "The sandbox is self-serve: portal account, demo app, demo company, OAuth working in under an hour. Production depends on Gusto: pre-approval, a security review that needs audit reports (or long written answers if you have none), the Partner Checklist and a QA review. Teams with a current SOC 2 report move fastest; teams without one face the longest questionnaire. Gusto publishes no timeline, so the calendar range is an estimate."
+    },
+    "start_here": {
+      "action": "Apply for Production Pre-Approval before you build",
+      "url": "https://docs.gusto.com/app-integrations/docs/introduction",
+      "why": "Gusto says approval is not guaranteed and recommends applying before building; nothing reaches production without it."
+    },
+    "phases": [
+      {
+        "name": "Prepare",
+        "goal": "Find out early whether Gusto will let you into production.",
+        "steps": [
+          {
+            "title": "Check you fit Gusto's partner criteria",
+            "detail": "Gusto works with software serving businesses in categories like accounting, ATS, performance, time tracking and business operations. Early-stage products and a company connecting its own Gusto account are not supported (those should use the Gusto CLI or MCP server).",
+            "owner": "you",
+            "effort_minutes": 15,
+            "wait_days_max": null,
+            "url": "https://docs.gusto.com/app-integrations/docs/introduction",
+            "evidence": {
+              "type": "sourced",
+              "refs": [
+                "S1"
+              ]
+            }
+          },
+          {
+            "title": "Create a Developer Portal account and organization",
+            "detail": "Sign up at dev.gusto.com and complete Organization setup. Invite teammates from Organizations > Team.",
+            "owner": "you",
+            "effort_minutes": 15,
+            "wait_days_max": null,
+            "url": "https://dev.gusto.com/",
+            "evidence": {
+              "type": "sourced",
+              "refs": [
+                "S1",
+                "@portal"
+              ]
+            }
+          },
+          {
+            "title": "Collect your security evidence",
+            "detail": "Gather current audit reports (SOC 2 Type 2, ISO 27001 + SOA, PCI DSS), penetration test reports, security and privacy policies, and security and incident-response contacts. Without a formal audit, prepare written answers on access control, MFA, encryption at rest and in transit, vulnerability management, vendor management and more.",
+            "owner": "you",
+            "effort_minutes": 480,
+            "wait_days_max": null,
+            "url": "https://docs.gusto.com/app-integrations/docs/security-review",
+            "evidence": {
+              "type": "sourced",
+              "refs": [
+                "S3"
+              ]
+            }
+          },
+          {
+            "title": "Submit the Production Pre-Approval application",
+            "detail": "Use the Apply for Production Pre-Approval link on the Introduction page. It collects both the business case and the Security Review information.",
+            "owner": "you",
+            "effort_minutes": 120,
+            "wait_days_max": null,
+            "url": "https://docs.gusto.com/app-integrations/docs/introduction",
+            "evidence": {
+              "type": "sourced",
+              "refs": [
+                "S1",
+                "S3"
+              ]
+            }
+          },
+          {
+            "title": "Wait for Partnerships, then the GRC security review",
+            "detail": "Partnerships reviews the application; if approved, the GRC team starts the Security Review and may ask for more documents (the review pauses until you answer).",
+            "owner": "provider",
+            "effort_minutes": 0,
+            "wait_days_max": 60,
+            "url": null,
+            "evidence": {
+              "type": "sourced",
+              "refs": [
+                "S3"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Build in the sandbox",
+        "goal": "A working OAuth connection against a demo company.",
+        "steps": [
+          {
+            "title": "Create a demo application with your redirect URIs",
+            "detail": "In the Developer Portal, create an application with at least one redirect URI (add all of them to one app; no wildcards or fragments). Copy the client_id and secret.",
+            "owner": "you",
+            "effort_minutes": 10,
+            "wait_days_max": null,
+            "url": "https://dev.gusto.com/",
+            "evidence": {
+              "type": "sourced",
+              "refs": [
+                "S1",
+                "S2"
+              ]
+            }
+          },
+          {
+            "title": "Create a demo company",
+            "detail": "Demo companies come with employees and past payrolls, so you can test calls right away.",
+            "owner": "you",
+            "effort_minutes": 5,
+            "wait_days_max": null,
+            "url": null,
+            "evidence": {
+              "type": "sourced",
+              "refs": [
+                "S1"
+              ]
+            }
+          },
+          {
+            "title": "Implement the authorization code flow",
+            "detail": "Send the admin to /oauth/authorize with client_id, redirect_uri, response_type=code and state; exchange the code (valid 10 minutes) at /oauth/token with a JSON body. Use api.gusto-demo.com in the sandbox and api.gusto.com in production.",
+            "owner": "agent",
+            "effort_minutes": 90,
+            "wait_days_max": null,
+            "url": "https://docs.gusto.com/app-integrations/docs/oauth2",
+            "evidence": {
+              "type": "sourced",
+              "refs": [
+                "S2",
+                "S1"
+              ]
+            }
+          },
+          {
+            "title": "Store one grant per company and rotate refresh tokens",
+            "detail": "Each token covers a single company, so an accountant with many clients authorizes each one separately. Access tokens last 2 hours; every refresh returns a new refresh token and the old one stops working, so persist it atomically.",
+            "owner": "agent",
+            "effort_minutes": 60,
+            "wait_days_max": null,
+            "url": "https://docs.gusto.com/app-integrations/docs/oauth2",
+            "evidence": {
+              "type": "sourced",
+              "refs": [
+                "S2"
+              ]
+            }
+          },
+          {
+            "title": "Respect the rate limit",
+            "detail": "200 requests per rolling 60 seconds per OAuth grant; back off on 429.",
+            "owner": "agent",
+            "effort_minutes": 30,
+            "wait_days_max": null,
+            "url": "https://docs.gusto.com/app-integrations/docs/rate-limits",
+            "evidence": {
+              "type": "sourced",
+              "refs": [
+                "S5"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Get approved",
+        "goal": "Pass QA and receive production keys.",
+        "steps": [
+          {
+            "title": "Complete the Partner Checklist",
+            "detail": "After pre-approval Gusto shares the Partner Checklist. Copy it, scope your build with it, and share the completed copy with Gusto's developer team for QA.",
+            "owner": "you",
+            "effort_minutes": 240,
+            "wait_days_max": null,
+            "url": "https://docs.gusto.com/app-integrations/docs/introduction",
+            "evidence": {
+              "type": "sourced",
+              "refs": [
+                "S1"
+              ]
+            }
+          },
+          {
+            "title": "QA review and scope assignment",
+            "detail": "Gusto reviews the build and assigns API scopes for your use case. Test with those scopes in the demo environment; calls outside them are rejected in production.",
+            "owner": "provider",
+            "effort_minutes": 0,
+            "wait_days_max": 30,
+            "url": "https://docs.gusto.com/app-integrations/docs/scopes",
+            "evidence": {
+              "type": "sourced",
+              "refs": [
+                "S1",
+                "S4"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Launch",
+        "goal": "Production credentials and customers connected.",
+        "steps": [
+          {
+            "title": "Pick up production keys and set the production redirect",
+            "detail": "Developer Relations issues production keys to your developer account. Production redirect URIs can't be edited in the portal; email Gusto to change them.",
+            "owner": "you",
+            "effort_minutes": 20,
+            "wait_days_max": null,
+            "url": null,
+            "evidence": {
+              "type": "sourced",
+              "refs": [
+                "S1"
+              ]
+            }
+          },
+          {
+            "title": "Switch the base URL to api.gusto.com and release",
+            "detail": "Point authorize, token and API calls at production. You can't keep a test company in production, so verify with a real customer or a pilot.",
+            "owner": "agent",
+            "effort_minutes": 30,
+            "wait_days_max": null,
+            "url": null,
+            "evidence": {
+              "type": "sourced",
+              "refs": [
+                "S1"
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "requirements": [
+      {
+        "item": "Approved Production Pre-Approval",
+        "detail": "Required before QA review and production keys; approval is not guaranteed.",
+        "when": "always",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S1"
+          ]
+        }
+      },
+      {
+        "item": "Security Review evidence",
+        "detail": "Audit reports and pen tests, or detailed answers on your controls if you have no formal audit.",
+        "when": "always",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S3"
+          ]
+        }
+      },
+      {
+        "item": "Completed Partner Checklist",
+        "detail": "Shared with Gusto's developer team for the QA review.",
+        "when": "before_review",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S1"
+          ]
+        }
+      },
+      {
+        "item": "A product that serves businesses in a supported category",
+        "detail": "Early-stage products and own-company integrations are not supported.",
+        "when": "always",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S1"
+          ]
+        }
+      }
+    ],
+    "scopes": [
+      {
+        "scope": "employees:read",
+        "purpose": "Example format: resource then action. Gusto assigns your actual scopes during review based on your use case.",
+        "tier": "unknown",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S4"
+          ]
+        }
+      }
+    ],
+    "gotchas": [
+      {
+        "title": "Don't build before you're pre-approved",
+        "detail": "Gusto says building first is at your own risk: without approval there is no implementation support, QA or production key.",
+        "impact": "blocker",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S1"
+          ]
+        }
+      },
+      {
+        "title": "Unified API platforms don't skip the review",
+        "detail": "Integrating through an approved Unified API partner still needs your own Production Pre-Approval and Security Review. Plan the same gate for a Composio bring-your-own-app setup.",
+        "impact": "blocker",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S3"
+          ]
+        }
+      },
+      {
+        "title": "Refresh tokens are single-use",
+        "detail": "Each refresh returns a new refresh token and invalidates the old one. Two workers refreshing at once will log the customer out.",
+        "impact": "delay",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S2"
+          ]
+        }
+      },
+      {
+        "title": "One company per grant",
+        "detail": "Since v2023-05-01 a token covers one company; multi-company admins (accountants) go through OAuth once per company.",
+        "impact": "nuance",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S2"
+          ]
+        }
+      },
+      {
+        "title": "Scopes are assigned by Gusto, not chosen by you",
+        "detail": "Scopes come out of review; adding one later means contacting Gusto after release.",
+        "impact": "delay",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S4"
+          ]
+        }
+      },
+      {
+        "title": "Two authorize hosts",
+        "detail": "The docs use api.gusto.com/oauth/authorize, while Gusto's live OpenID metadata lists app.gusto.com/oauth/authorize. Both respond; api.gusto.com redirects to the app.gusto.com login. Use the documented URL.",
+        "impact": "nuance",
+        "evidence": {
+          "type": "tested",
+          "refs": [
+            "S2",
+            "@discovery",
+            "@authorize"
+          ]
+        }
+      }
+    ],
+    "blockers": [
+      {
+        "symptom": "Production pre-approval is declined.",
+        "likely_cause": "Your product is early-stage, is an internal tool for your own company, or doesn't map to a supported category.",
+        "what_to_do": "Internal use: use the Gusto CLI or MCP server instead. Otherwise reapply once you have a track record with small-business customers.",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S1"
+          ]
+        }
+      },
+      {
+        "symptom": "Security Review is on hold.",
+        "likely_cause": "Gusto asked for extra information and is waiting for your reply.",
+        "what_to_do": "Watch for requests from Gusto and answer them; the review pauses until you do.",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S3"
+          ]
+        }
+      },
+      {
+        "symptom": "API calls fail in production that worked in the sandbox.",
+        "likely_cause": "The endpoint is outside the scopes Gusto assigned in review.",
+        "what_to_do": "Check granted scopes in the Developer Portal and ask Gusto for additional scopes.",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S4"
+          ]
+        }
+      },
+      {
+        "symptom": "401 after a refresh.",
+        "likely_cause": "An old refresh token was reused; they are single-use.",
+        "what_to_do": "Store the new refresh token from every refresh response before using the access token; serialize refreshes per company.",
+        "evidence": {
+          "type": "sourced",
+          "refs": [
+            "S2"
+          ]
+        }
+      }
+    ],
+    "agent_split": {
+      "agent_can": [
+        "Implement the OAuth code flow, token storage and single-use refresh rotation",
+        "Build and test the integration against demo companies in api.gusto-demo.com",
+        "Draft the Partner Checklist answers and the security questionnaire from your existing policies",
+        "Add rate-limit handling and per-company grant management"
+      ],
+      "you_must": [
+        "Decide whether your product fits Gusto's partner criteria and submit Production Pre-Approval",
+        "Supply audit reports, pen test results and named security contacts",
+        "Correspond with Gusto Partnerships, GRC and Developer Relations",
+        "Pick up production keys and request production redirect changes by email"
+      ]
+    },
+    "artifacts": [
+      {
+        "title": "Gusto OAuth .env template",
+        "kind": "env",
+        "content": "GUSTO_CLIENT_ID=<CLIENT_ID>\nGUSTO_CLIENT_SECRET=<CLIENT_SECRET>\nGUSTO_REDIRECT_URI=https://app.example.com/oauth/gusto/callback\n# sandbox: https://api.gusto-demo.com  production: https://api.gusto.com\nGUSTO_BASE_URL=https://api.gusto-demo.com\nGUSTO_AUTHORIZE_URL=${GUSTO_BASE_URL}/oauth/authorize\nGUSTO_TOKEN_URL=${GUSTO_BASE_URL}/oauth/token",
+        "note": "Sandbox keys only work against api.gusto-demo.com; production keys arrive after QA."
+      },
+      {
+        "title": "Authorize link",
+        "kind": "url",
+        "content": "https://api.gusto.com/oauth/authorize?client_id=<CLIENT_ID>&redirect_uri=<URL_ENCODED_REDIRECT>&response_type=code&state=<RANDOM_STATE>",
+        "note": "The admin picks one company; repeat for each company."
+      }
+    ],
+    "oauth": {
+      "authorize_url": "https://api.gusto.com/oauth/authorize",
+      "token_url": "https://api.gusto.com/oauth/token",
+      "pkce": "unknown",
+      "refresh_tokens": "Refresh tokens don't expire but are single-use: each refresh returns a new access token and a new refresh token. The live OpenID metadata also lists device_code and token-exchange grants.",
+      "access_token_lifetime": "2 hours (expires_in 7200). Authorization codes last 10 minutes.",
+      "evidence": {
+        "type": "tested",
+        "refs": [
+          "S2",
+          "@authorize",
+          "@token",
+          "@discovery"
+        ]
+      }
+    },
+    "uncertainties": [
+      "Gusto publishes no timeline for pre-approval, the Security Review or QA; the 30 to 120 day range is an estimate. Ask Gusto Partnerships for current turnaround when you apply.",
+      "The OAuth docs don't mention PKCE and Gusto's live OpenID metadata doesn't advertise any PKCE method; treat the flow as confidential-client only (server-side secret).",
+      "Whether Composio is one of Gusto's approved Unified API partners isn't stated; either way, Gusto requires your own pre-approval and Security Review."
+    ]
+  }
+}

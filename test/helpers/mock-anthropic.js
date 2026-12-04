@@ -72,3 +72,16 @@ export const FINDINGS = {
   ],
   open_questions: [],
 };
+
+// Shared fixtures: one seeded page and three facts that hit each outcome of the quote check.
+export const SEED = { url: 'https://docs.acme.invalid/apps', title: 'Acme apps', text: 'Create apps in the developer hub. To go public, Acme reviews every public app within 10 business days. Client ID and redirect URI are set per app; OAuth scopes are listed below.' };
+export const QUOTED = {
+  ...FINDINGS,
+  facts: [
+    { topic: 'review', claim: 'Public apps are reviewed within 10 business days.', source_url: 'https://docs.acme.invalid/apps', source_kind: 'official_docs', quote: '“Acme reviews every public app within 10 business days.”' },
+    { topic: 'review', claim: 'No review is ever needed.', source_url: 'https://docs.acme.invalid/apps/', source_kind: 'official_docs', quote: 'Apps never need any review before going public' },
+    { topic: 'scopes', claim: 'Scopes are granular.', source_url: 'https://docs.acme.invalid/scopes', source_kind: 'official_docs', quote: 'Scopes are granular per resource' },
+    { topic: 'other', claim: 'Something from memory.', source_url: 'https://docs.acme.invalid/apps', source_kind: 'official_docs', quote: '' },
+  ],
+};
+

@@ -8,7 +8,7 @@ import path from 'node:path';
 import http from 'node:http';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'clearance-fallback-'));
-Object.assign(process.env, { CLEARANCE_NO_DOTENV: '1', GENERATED_DIR: tmp, KV_REST_API_URL: 'http://127.0.0.1:9', KV_REST_API_TOKEN: 'x' });
+Object.assign(process.env, { CLEARANCE_NO_DOTENV: '1', SEED_PAGES: 'off', GENERATED_DIR: tmp, KV_REST_API_URL: 'http://127.0.0.1:9', KV_REST_API_TOKEN: 'x' });
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 const store = await import('../lib/store.js');

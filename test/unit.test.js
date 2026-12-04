@@ -1,5 +1,6 @@
 // Pure logic: schema conformance, slugs, keys, source dedupe, scoring, evidence, SSRF guard.
 process.env.CLEARANCE_NO_DOTENV = '1';
+process.env.SEED_PAGES = 'off'; // no live page reads in tests; seed tests pass a stub
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -26,6 +27,27 @@ test('every library guide renders to Markdown and has a valid score', () => {
   for (const g of library) {
     assert.match(toMarkdown(g), /^# .+OAuth app setup/);
     assert.equal(scoreGuide(g).total, g.score.total, g.slug);
+  }
+});
+
+test('hand-researched guides: built from a draft, no model, every quote found on its page, evidence intact', () => {
+  const drafts = fs.readdirSync(path.join(config.libraryDir, '..', 'manual')).filter((f) => f.endsWith('.json'));
+  assert.ok(drafts.length >= 3);
+  for (const f of drafts) {
+    const draft = JSON.parse(fs.readFileSync(path.join(config.libraryDir, '..', 'manual', f), 'utf8'));
+    const g = library.find((x) => x.slug === draft.slug);
+    assert.ok(g, `${draft.slug}: run scripts/manual-guide.js`);
+    assert.equal(g.origin, 'manual');
+    assert.match(g.slug, /^[a-z0-9-]+$/, `${g.slug}: slug must be URL-safe or the guide page 404s`);
+    assert.equal(g.models.provider, 'none');
+    assert.equal(g.cost_usd, 0);
+    assert.equal(g.research.quotes.found, draft.facts.length, `${g.slug}: every quote matched the page the code read`);
+    assert.ok(g.sources.every((s) => s.reachable === 'yes' && s.quote_check === 'passed'), `${g.slug}: every source resolves and backs a quote`);
+    const ids = new Set([...g.sources.map((s) => s.id), ...g.probes.map((p) => p.id)]);
+    const refs = JSON.stringify(g).match(/"refs":\[[^\]]*\]/g).flatMap((r) => JSON.parse(r.slice(7)));
+    assert.ok(refs.every((r) => ids.has(r)), `${g.slug}: refs point at real sources and probes`);
+    assert.equal(g.confidence.downgraded, 0, `${g.slug}: no evidence label had to be downgraded`);
+    assert.ok(g.composio.in_catalog && !g.composio.managed, `${g.slug}: a BYO app in the Composio catalog`);
   }
 });
 
