@@ -14,6 +14,7 @@ const ICON = {
   copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
   print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2"/><rect x="6" y="14" width="12" height="7"/></svg>',
   redo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+  ext: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
   spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>',
 };
 
@@ -187,13 +188,35 @@ function mountSearch(root, guides) {
 }
 
 // ---------- views ----------
+const LOGO_API = (slug) => `https://logos.composio.dev/api/${slug}`;
+// Example chips with the app's logo. Clicking fills the search (it never starts a paid run).
+const exampleChips = (list) =>
+  list.map(([label, slug]) => `<button type="button" class="ex" data-try="${esc(label)}"><img src="${LOGO_API(slug)}" alt="" width="16" height="16" loading="lazy" onerror="this.remove()">${esc(label)}</button>`).join('');
+// Overlapping logos, e.g. for the library and catalog tiles.
+const logoStack = (items, more = 0) =>
+  `<span class="stack" aria-hidden="true">${items.map((it) => (it.src ? `<span class="stack-i"><img src="${esc(it.src)}" alt="" width="18" height="18" loading="lazy" onerror="this.parentNode.textContent=&quot;${esc((it.name || '?')[0])}&quot;"></span>` : `<span class="stack-i ph">${esc((it.name || '?')[0])}</span>`)).join('')}${more > 0 ? `<span class="stack-i more">+${more}</span>` : ''}</span>`;
+const guideLogoSrc = (g) => g.composio?.logo || (() => { try { return `https://www.google.com/s2/favicons?domain=${new URL(g.website).hostname}&sz=64`; } catch { return ''; } })();
+
+// Count numbers up from zero once (skipped with reduced motion). Screen readers get the tile's label instead.
+function countUp(root) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  root.querySelectorAll('[data-count]').forEach((el) => {
+    const end = Number(el.dataset.count);
+    const fmt = (v) => `${v.toLocaleString()}${el.dataset.suffix || ''}`;
+    if (reduce || !end) return void (el.textContent = fmt(end));
+    const t0 = performance.now();
+    const step = (t) => {
+      const p = Math.min(1, (t - t0) / 900);
+      el.textContent = fmt(Math.round(end * (1 - (1 - p) ** 3)));
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+// ---------- views ----------
 async function viewHome() {
-  $app.innerHTML = `<div class="empty"><span class="spinner"></span></div>`;
-  const { guides, catalog } = await api('/api/guides');
-  const byo = catalog.oauth_apps - catalog.managed;
-  const filters = { all: () => true, quick: (g) => g.production_days[1] != null && g.production_days[1] <= 7, review: (g) => NEEDS_REVIEW.includes(g.production_review), byo: (g) => g.composio?.in_catalog && !g.composio.managed, generated: (g) => g.origin === 'generated' };
-  let filter = store.get('clearance.filter', 'all');
-  if (!filters[filter]) filter = 'all';
+  // Draw everything that needs no data at once; skeletons hold the space until the library arrives.
   $app.innerHTML = `
     <section class="hero">
       <h1>Know your OAuth approval path before you build.</h1>
@@ -201,29 +224,68 @@ async function viewHome() {
       <div class="search" id="search">
         <div class="search-box">${ICON.search}<input placeholder="Search an app or paste its website, e.g. Notion, zoom.us, Xero" aria-label="App name or website" autocomplete="off" /><button class="btn primary">Get guide</button></div>
         <div class="suggest" role="listbox"></div>
-        <div class="examples">Try: <button data-try="Gmail">Gmail</button>·<button data-try="Slack">Slack</button>·<button data-try="Zoom">Zoom</button>·<button data-try="Calendly">Calendly</button>·<button data-try="pipedrive.com">pipedrive.com</button></div>
+        <div class="examples"><span>Try:</span>${exampleChips([['Gmail', 'gmail'], ['Slack', 'slack'], ['Zoom', 'zoom'], ['Calendly', 'calendly'], ['pipedrive.com', 'pipedrive']])}</div>
       </div>
     </section>
-    <div class="stats">
-      <div class="stat"><b>${guides.length}</b><span>guides ready in the library</span></div>
-      <div class="stat"><b>${catalog.oauth_apps}</b><span>OAuth apps in Composio's catalog</span></div>
-      <div class="stat"><b>${byo} (${Math.round((byo / catalog.oauth_apps) * 100)}%)</b><span>have no managed app, so you register your own</span></div>
-      <div class="stat"><b>~2 min</b><span>to generate a guide for any other app, live</span></div>
-    </div>
+    <div class="stats" id="stats" aria-busy="true">${'<div class="stat sk-stat"><i class="sk sk-num"></i><i class="sk sk-line"></i></div>'.repeat(4)}</div>
     <section class="section">
       <div class="section-head"><div><h2>Difficulty at a glance</h2><p>Each app's place on the 0–15 rubric. Hover to see names, click to open.</p></div></div>
-      <div class="spectrum">${spectrum(guides)}</div>
+      <div class="spectrum" id="spectrum"><i class="sk sk-track"></i></div>
     </section>
-    <section class="section">
+    <section class="section" id="library">
       <div class="section-head">
         <div><h2>Library</h2><p>Sorted from easiest to hardest. Every guide was researched, link-checked and endpoint-probed by the same agent you can run live.</p></div>
-        <div class="chips" id="filters">
-          ${[['all', 'All'], ['quick', 'Production in ≤ 7 days'], ['review', 'Needs provider review'], ['byo', 'Bring your own on Composio'], ['generated', 'Generated live']].map(([k, l]) => `<button class="chip ${k === filter ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}
-        </div>
+        <div class="chips" id="filters"></div>
       </div>
-      <div class="grid" id="grid"></div>
+      <div class="grid" id="grid" aria-busy="true">${'<div class="card sk-card"><i class="sk sk-head"></i><i class="sk sk-line"></i><i class="sk sk-line short"></i></div>'.repeat(6)}</div>
     </section>`;
-  mountSearch(document.getElementById('search'), guides);
+  // Search works before the library loads; library matches appear once it does.
+  const known = [];
+  mountSearch(document.getElementById('search'), known);
+  let data;
+  try {
+    data = await api('/api/guides');
+  } catch {
+    document.getElementById('grid').outerHTML = `<div class="empty"><p>Couldn't load the library. Check your connection and try again.</p><button class="btn" id="retry">Try again</button></div>`;
+    document.getElementById('retry').onclick = viewHome;
+    return;
+  }
+  if (!document.getElementById('stats')) return; // navigated away while loading
+  const { guides, catalog } = data;
+  known.push(...guides);
+  const byo = catalog.oauth_apps - catalog.managed;
+  const byoPct = Math.round((byo / catalog.oauth_apps) * 100);
+  const filters = { all: () => true, quick: (g) => g.production_days[1] != null && g.production_days[1] <= 7, review: (g) => NEEDS_REVIEW.includes(g.production_review), byo: (g) => g.composio?.in_catalog && !g.composio.managed, generated: (g) => g.origin === 'generated' };
+  let filter = store.get('clearance.filter', 'all');
+  if (!filters[filter]) filter = 'all';
+  const stats = document.getElementById('stats');
+  stats.removeAttribute('aria-busy');
+  stats.innerHTML = `
+    <a class="stat" href="#library" id="stat-lib" aria-label="${guides.length} guides ready in the library. Jump to the library.">
+      <b><span data-count="${guides.length}">0</span></b><span>guides ready in the library</span>
+      ${logoStack(guides.slice(0, 5).map((g) => ({ src: guideLogoSrc(g), name: g.name })), guides.length - 5)}
+    </a>
+    <a class="stat" href="https://composio.dev/toolkits" target="_blank" rel="noopener" aria-label="${catalog.oauth_apps} OAuth apps in Composio's catalog. Opens Composio's toolkit catalog in a new tab.">
+      <b><span data-count="${catalog.oauth_apps}">0</span><span class="ext">${ICON.ext}</span></b><span>OAuth apps in Composio's catalog</span>
+      ${logoStack((catalog.sample || []).map((t) => ({ src: t.logo, name: t.name })), catalog.oauth_apps - (catalog.sample || []).length)}
+    </a>
+    <div class="stat">
+      <span class="sr-only">${byo} of ${catalog.oauth_apps} (${byoPct}%) have no managed app, so you register your own.</span>
+      <b aria-hidden="true"><span data-count="${byo}">0</span> <small>(<span data-count="${byoPct}" data-suffix="%">0%</span>)</small></b><span aria-hidden="true">have no managed app, so you register your own</span>
+      <span class="share-bar" aria-hidden="true"><i style="--w:${byoPct}%"></i></span>
+    </div>
+    <a class="stat" href="/generate" data-link aria-label="About 2 minutes to generate a guide for any other app, live. Open Generate.">
+      <b>~2 min</b><span>to generate a guide for any other app, live</span>
+      <span class="stat-go">${ICON.spark} Generate a guide</span>
+    </a>`;
+  countUp(stats);
+  document.getElementById('stat-lib').onclick = (e) => {
+    e.preventDefault();
+    document.getElementById('library').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+  document.getElementById('spectrum').innerHTML = spectrum(guides);
+  document.getElementById('filters').innerHTML = [['all', 'All'], ['quick', 'Production in ≤ 7 days'], ['review', 'Needs provider review'], ['byo', 'Bring your own on Composio'], ['generated', 'Generated live']].map(([k, l]) => `<button class="chip ${k === filter ? 'on' : ''}" data-f="${k}">${l}</button>`).join('');
+  document.getElementById('grid').removeAttribute('aria-busy');
   const drawGrid = () => {
     const list = guides.filter(filters[filter]);
     document.getElementById('grid').innerHTML = list.length ? list.map(card).join('') : `<div class="empty">Nothing here yet. <a href="/generate" data-link>Generate a guide</a>.</div>`;
@@ -250,9 +312,9 @@ function spectrum(guides) {
   return `<div class="spectrum-track">${dots.join('')}</div><div class="spectrum-legend">${[['Easy', 0], ['Moderate', 16.7], ['Involved', 33.3], ['Hard', 53.3], ['Very hard', 83.3]].map(([l, x]) => `<span style="left:${x}%">${l}</span>`).join('')}</div>`;
 }
 
-function card(g) {
+function card(g, i = 0) {
   const comp = g.composio?.in_catalog ? `<span class="tag">${g.composio.managed ? 'Composio-managed OAuth' : 'BYO OAuth on Composio'}</span>` : '';
-  return `<a class="card" href="/guide/${g.slug}" data-link>
+  return `<a class="card rise" style="--i:${Math.min(i, 12)}" href="/guide/${g.slug}" data-link>
     <div class="card-top">${logo(g)}<div class="grow"><h3>${esc(g.name)}</h3><div class="cat">${esc(g.category)}</div></div>${levelPill(g.level, g.label)}</div>
     <p>${esc(g.one_liner)}</p>
     <div class="card-meta"><div>First login<b>${fmtMin(g.first_test_minutes)}</b></div><div>Approval wait<b>${fmtDays(...g.wait)}</b></div><div>To production<b>${fmtDays(...g.production_days)}</b></div></div>
@@ -396,7 +458,7 @@ function viewGenerate(initial, force, rerunSlug = '') {
     <div class="gen">
       <h1>Generate a guide for any app</h1>
       <p class="lede">Type a company or app name, or paste its website. The agent finds its OAuth docs, probes its endpoints, checks every source it cites, and writes a guide you can share. It takes about 2 minutes and works for apps outside the library too.</p>
-      <div class="search" id="gsearch" style="margin:0 0 14px;max-width:none"><div class="search-box">${ICON.search}<input value="${esc(initial)}" placeholder="Company name or website, e.g. Calendly or https://www.zoho.com/crm" aria-label="Company name or website" autocomplete="off"/><button class="btn primary">${ICON.spark} Generate</button></div></div>
+      <div class="search" id="gsearch" style="margin:0 0 14px;max-width:none"><div class="search-box">${ICON.search}<input value="${esc(initial)}" placeholder="Company name or website, e.g. Calendly or https://www.zoho.com/crm" aria-label="Company name or website" autocomplete="off"/><button class="btn primary">${ICON.spark} Generate</button></div><div class="examples left"><span>Try:</span>${exampleChips([['Calendly', 'calendly'], ['Typeform', 'typeform'], ['https://www.zoho.com/crm', 'zoho']])}</div></div>
       <details class="keybox" id="keybox">
         <summary><b>Use your own API key</b> <span class="muted small" id="keyopt">(optional)</span></summary>
         <p class="keyalert" id="keyalert" role="alert" hidden></p>
@@ -441,7 +503,8 @@ function viewGenerate(initial, force, rerunSlug = '') {
     history.replaceState({}, '', `/generate?app=${encodeURIComponent(app)}${slug ? `&slug=${encodeURIComponent(slug)}` : ''}${f ? '&force=1' : ''}`);
     run(app, f, slug);
   };
-  $app.querySelector('#gsearch button').onclick = () => start(input.value.trim());
+  $app.querySelector('#gsearch button.primary').onclick = () => start(input.value.trim());
+  $app.querySelectorAll('#gsearch [data-try]').forEach((b) => (b.onclick = () => { input.value = b.dataset.try; input.focus(); }));
   input.addEventListener('keydown', (e) => e.key === 'Enter' && start(input.value.trim()));
   if (initial) configReady.then(() => start(initial, force));
   else input.focus();

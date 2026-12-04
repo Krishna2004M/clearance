@@ -46,8 +46,11 @@ async function listGuides() {
   return [...seen.values()].sort((a, b) => a.level - b.level || a.total - b.total || a.name.localeCompare(b.name));
 }
 
-const json = (res, code, body) => {
-  res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+// Read-only API answers may be cached at Vercel's edge (`cdn` seconds, then served stale while
+// it refreshes), so most visits never wait on a cold serverless start. Errors are never cached.
+const json = (res, code, body, cdn = 0) => {
+  const cache = cdn && code === 200 ? `public, max-age=0, s-maxage=${cdn}, stale-while-revalidate=86400` : 'no-store';
+  res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': cache });
   res.end(JSON.stringify(body));
 };
 
@@ -223,10 +226,14 @@ export async function handler(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
   try {
-    if (p === '/api/config') return json(res, 200, { server_key: !!config.llm, provider: config.llm?.provider || null, server_runs_per_ip_hour: config.llm ? config.serverRunsPerIpHour : null, server_key_ok: serverKeyOk(), persistent: persistent() });
+    if (p === '/api/config') return json(res, 200, { server_key: !!config.llm, provider: config.llm?.provider || null, server_runs_per_ip_hour: config.llm ? config.serverRunsPerIpHour : null, server_key_ok: serverKeyOk(), persistent: persistent() }, 30);
     if (p === '/api/guides') {
       const managed = catalog.filter((t) => t.managed).length;
-      return json(res, 200, { guides: await listGuides(), catalog: { oauth_apps: catalog.length, managed, byo: catalog.length - managed } });
+      const guides = await listGuides();
+      const have = new Set(guides.map((g) => g.slug));
+      // A few well-known catalog apps without a guide yet, for the catalog tile's logo row.
+      const sample = catalog.filter((t) => t.logo && !have.has(t.slug)).sort((a, b) => b.toolCount - a.toolCount).slice(0, 5).map((t) => ({ name: t.name, logo: t.logo }));
+      return json(res, 200, { guides, catalog: { oauth_apps: catalog.length, managed, byo: catalog.length - managed, sample } }, 60);
     }
     let m = p.match(/^\/api\/guides\/([a-z0-9-]+)\.md$/);
     if (m) {
@@ -239,15 +246,16 @@ export async function handler(req, res) {
     if (m) {
       const g = await getGuide(m[1]);
       if (!g) return json(res, 404, { error: 'Guide not found' });
-      return json(res, 200, persistent() || inLibrary(g.slug) ? g : { ...g, ephemeral: true });
+      // Library guides ship with the deploy and can be cached; live-only guides can't.
+      return persistent() || inLibrary(g.slug) ? json(res, 200, g, inLibrary(g.slug) ? 60 : 0) : json(res, 200, { ...g, ephemeral: true });
     }
     if (p === '/api/catalog') {
       const q = (url.searchParams.get('q') || '').toLowerCase().trim();
       const have = new Set((await listGuides()).map((g) => g.slug));
       const hits = q ? catalog.filter((t) => t.name.toLowerCase().includes(q) || t.slug.includes(q)).sort((a, b) => (a.name.toLowerCase().startsWith(q) ? -1 : 0) - (b.name.toLowerCase().startsWith(q) ? -1 : 0) || b.toolCount - a.toolCount).slice(0, 8) : [];
-      return json(res, 200, { results: hits.map((t) => ({ slug: t.slug, name: t.name, logo: t.logo, category: t.category, managed: t.managed, has_guide: have.has(t.slug) })) });
+      return json(res, 200, { results: hits.map((t) => ({ slug: t.slug, name: t.name, logo: t.logo, category: t.category, managed: t.managed, has_guide: have.has(t.slug) })) }, 60);
     }
-    if (p === '/api/rubric') return json(res, 200, { rubric: RUBRIC, levels: LEVELS.map((l) => ({ ...l, max: l.max === Infinity ? null : l.max })), labels: FACTOR_LABELS });
+    if (p === '/api/rubric') return json(res, 200, { rubric: RUBRIC, levels: LEVELS.map((l) => ({ ...l, max: l.max === Infinity ? null : l.max })), labels: FACTOR_LABELS }, 3600);
     if (p === '/api/generate') return await handleGenerate(req, res, url);
     if (SPA_ROUTES.some((r) => r.test(p))) {
       if (serveStatic(res, '/index.html')) return;
