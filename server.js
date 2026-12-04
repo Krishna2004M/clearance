@@ -8,7 +8,10 @@ import { llmFromKey } from './lib/llm.js';
 import { toMarkdown } from './lib/markdown.js';
 import { catalog, findToolkit, slugify } from './lib/catalog.js';
 import { RUBRIC, LEVELS, FACTOR_LABELS } from './lib/score.js';
-import { getGuide, putGuide, allGuides, bump, kvEnabled } from './lib/store.js';
+import { getGuide, putGuide, allGuides, bump, kvEnabled, inLibrary } from './lib/store.js';
+
+// Without KV on Vercel, live-generated guides sit on temporary disk and their links aren't permanent.
+const persistent = () => kvEnabled || !config.onVercel;
 
 const PUBLIC = path.join(ROOT, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon' };
@@ -198,7 +201,7 @@ export async function handler(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
   try {
-    if (p === '/api/config') return json(res, 200, { server_key: !!config.llm, provider: config.llm?.provider || null, server_runs_per_ip_hour: config.llm ? config.serverRunsPerIpHour : null, persistent: kvEnabled || !config.onVercel });
+    if (p === '/api/config') return json(res, 200, { server_key: !!config.llm, provider: config.llm?.provider || null, server_runs_per_ip_hour: config.llm ? config.serverRunsPerIpHour : null, persistent: persistent() });
     if (p === '/api/guides') {
       const managed = catalog.filter((t) => t.managed).length;
       return json(res, 200, { guides: await listGuides(), catalog: { oauth_apps: catalog.length, managed, byo: catalog.length - managed } });
@@ -213,7 +216,8 @@ export async function handler(req, res) {
     m = p.match(/^\/api\/guides\/([a-z0-9-]+)$/);
     if (m) {
       const g = await getGuide(m[1]);
-      return g ? json(res, 200, g) : json(res, 404, { error: 'Guide not found' });
+      if (!g) return json(res, 404, { error: 'Guide not found' });
+      return json(res, 200, persistent() || inLibrary(g.slug) ? g : { ...g, ephemeral: true });
     }
     if (p === '/api/catalog') {
       const q = (url.searchParams.get('q') || '').toLowerCase().trim();

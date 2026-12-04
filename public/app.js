@@ -3,6 +3,9 @@ const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? esc(u) : '#');
 const api = (p) => fetch(p).then((r) => (r.ok ? r.json() : Promise.reject(r)));
+// Server settings, fetched once. `persistent: false` means live-generated guides aren't kept (no storage on the host).
+const CONFIG = api('/api/config').catch(() => ({}));
+const KEEP_NOTE = "This demo doesn't save live-generated guides permanently, so this link may stop working. Download the Markdown or PDF to keep or share it.";
 const LEVEL_VAR = ['--l0', '--l1', '--l2', '--l3', '--l4', '--l5'];
 const ICON = {
   search: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
@@ -259,13 +262,14 @@ function card(g) {
 
 async function viewGuide(slug) {
   $app.innerHTML = `<div class="empty"><span class="spinner"></span></div>`;
-  let g, cachedMd = null;
+  let g, cachedMd = null, fromSession = false;
   try { g = await api(`/api/guides/${slug}`); } catch {
     // Just-generated guide on a serverless host may live on another instance: use the copy from the stream.
-    try { const c = JSON.parse(sessionStorage.getItem(`clearance.guide.${slug}`)); if (c?.guide) { g = c.guide; cachedMd = c.markdown; } } catch {}
+    try { const c = JSON.parse(sessionStorage.getItem(`clearance.guide.${slug}`)); if (c?.guide) { g = c.guide; cachedMd = c.markdown; fromSession = true; } } catch {}
   }
   if (!g) {
-    $app.innerHTML = `<div class="empty"><p>No guide for “${esc(slug)}” yet.</p><a class="btn primary" href="/generate?app=${encodeURIComponent(slug)}" data-link>${ICON.spark} Generate it now</a></div>`;
+    $app.innerHTML = `<div class="empty"><p>No guide for “${esc(slug)}” yet.</p><p class="small muted" id="keep-note" hidden>If someone shared this link after generating it live: this demo doesn't save live-generated guides permanently. Ask them for the Markdown or PDF, or generate it again.</p><a class="btn primary" href="/generate?app=${encodeURIComponent(slug)}" data-link>${ICON.spark} Generate it now</a></div>`;
+    CONFIG.then((c) => { const n = document.getElementById('keep-note'); if (n && c.persistent === false) n.hidden = false; });
     return;
   }
   document.title = `${g.app.name} OAuth setup guide · Clearance`;
@@ -364,6 +368,7 @@ async function viewGuide(slug) {
     </div>`;
 
   document.getElementById('b-link').onclick = () => copy(location.origin + `/guide/${g.slug}`, 'Link copied');
+  if (g.ephemeral || fromSession) CONFIG.then((c) => { const share = $app.querySelector('.share'); if (share && c.persistent === false) share.insertAdjacentHTML('afterend', `<p class="small muted keep-note">${esc(KEEP_NOTE)}</p>`); });
   document.getElementById('b-md').onclick = async () => copy(cachedMd || (await fetch(`/api/guides/${g.slug}.md`).then((r) => r.text())), 'Markdown copied');
   document.getElementById('b-print').onclick = () => window.print();
   $app.querySelectorAll('[data-copy]').forEach((b) => (b.onclick = () => copy(g.artifacts[+b.dataset.copy].content)));
@@ -407,7 +412,7 @@ function viewGenerate(initial, force, rerunSlug = '') {
   remember.onchange = () => (remember.checked ? keyInput.value && store.set(KEY_STORE, keyInput.value.trim()) : (() => { try { localStorage.removeItem(KEY_STORE); } catch {} })());
   let serverHasKey = false;
   // Wait for the config before an auto-started run, or a server-key demo would ask for a key.
-  const configReady = api('/api/config').then((c) => {
+  const configReady = CONFIG.then((c) => {
     serverHasKey = c.server_key;
     if (!serverHasKey) return;
     document.getElementById('keyopt').textContent = '(optional)';

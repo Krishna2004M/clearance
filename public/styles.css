@@ -164,6 +164,7 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.2; margin: 0; }
 .guide-head h1 { font-size: 30px; }
 .guide-head .sub { color: var(--text-2); margin-top: 4px; }
 .share { display: flex; gap: 6px; flex-wrap: wrap; }
+.keep-note { margin: -12px 0 20px; }
 .layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 32px; align-items: start; }
 .toc { position: sticky; top: 76px; font-size: 13px; }
 .toc a { display: block; color: var(--text-2); padding: 5px 10px; border-left: 2px solid var(--border); }
@@ -356,7 +357,7 @@ table.rubric th { background: var(--surface-2); font-weight: 600; font-size: 12.
   .guide-head h1 { font-size: 24px; }
 }
 @media print {
-  .topbar, .toc, .share, .filters, .footer, .crumbs { display: none !important; }
+  .topbar, .toc, .share, .keep-note, .filters, .footer, .crumbs { display: none !important; }
   .layout { grid-template-columns: 1fr; }
   .panel { box-shadow: none; break-inside: avoid-page; }
   body { background: #fff; }

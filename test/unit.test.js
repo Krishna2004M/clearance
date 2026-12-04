@@ -10,6 +10,7 @@ const { guideSchema, researchSchema } = await import('../lib/schema.js');
 const { slugify, findToolkit } = await import('../lib/catalog.js');
 const { llmFromKey } = await import('../lib/llm.js');
 const { sourceKey } = await import('../lib/agent.js');
+const { inLibrary } = await import('../lib/store.js');
 const { scoreGuide, enforceEvidence, confidenceFrom } = await import('../lib/score.js');
 const { assertPublicUrl } = await import('../lib/tools.js');
 const { toMarkdown } = await import('../lib/markdown.js');
@@ -58,6 +59,13 @@ test('research findings with missing facts conform to empty arrays', () => {
   const f = conform(researchSchema, { app_name: 'X', is_real_app: true });
   assert.deepEqual(f.facts, []);
   assert.equal(f.oauth_supported, 'unclear');
+});
+
+test('library guides are recognised, so only live guides get the not-saved note', () => {
+  assert.equal(inLibrary('pipedrive'), true);
+  assert.equal(inLibrary('notion'), true);
+  assert.equal(inLibrary('acme-crm'), false);
+  assert.equal(inLibrary('../secrets'), false);
 });
 
 test('slugify handles names, URLs and other scripts', () => {

@@ -19,7 +19,7 @@ npm start                      # http://localhost:3344
 npm run build:library          # (re)generate the library with the same agent (needs a key in .env)
 npm run editorial              # apply the recorded human review pass
 npm run normalize              # re-apply current evidence/confidence rules to stored guides, then bundle
-npm test                       # 36 offline tests: mock Claude + mock KV, no key, no cost
+npm test                       # 37 offline tests: mock Claude + mock KV, no key, no cost
 # Optional env: CLAUDE_MODEL (default claude-opus-5-5), RESEARCH_MODEL / WRITER_MODEL (default openai/gpt-5.5), SEARCH_MODEL
 # Spend guards for the server key: SERVER_RUNS_PER_IP_HOUR (3), SERVER_RUNS_PER_DAY (25)
 # Persistence: KV_REST_API_URL + KV_REST_API_TOKEN (Vercel KV / Upstash) keep generated guides across instances
@@ -107,7 +107,7 @@ Research ──► Test ──► Write ──► Score
 
 ## 7. Edge cases and how they're tested
 
-`npm test` runs 36 tests offline in about 10 seconds. Claude and Vercel KV are replaced by local mock servers, and the tests never read `.env`, so they need no key and cost nothing.
+`npm test` runs 37 tests offline in about 10 seconds. Claude and Vercel KV are replaced by local mock servers, and the tests never read `.env`, so they need no key and cost nothing.
 
 | Area | What can go wrong | What happens |
 |---|---|---|
@@ -116,7 +116,7 @@ Research ──► Test ──► Write ──► Score
 | Research | Answers from memory, no searches, bad tool URLs, budget exhausted, resumed `pause_turn` | Nudged to read official docs and search for recent changes; bad URLs and budget limits are reported to the model, not thrown; searches are counted once. |
 | Input | Empty, junk key, made-up product, name in another script, URL | Rejected before any cost, stopped before writing, or given a real slug from the product found. |
 | Spend | Repeat visitors, many visitors, two people asking for the same app | Per-visitor hourly limit and a global daily cap on the server key; concurrent requests for one app share a single run. |
-| Storage | KV down or not configured | Falls back to disk and in-memory counters. |
+| Storage | KV down or not configured | Falls back to disk and in-memory counters; on the hosted demo, live guides show a note to download the Markdown or PDF, since their link isn't permanent. |
 | Safety | `fetch_page` pointed at localhost, cloud metadata or `file://` | Blocked by the SSRF guard. |
 | Evidence | Fake refs, broken sources, templated probe URLs | Refs are dropped and labels downgraded; templated URLs are "not probed". |
 
@@ -128,7 +128,7 @@ Not covered by automated tests: real provider behaviour (only a live run shows i
 - **Deeper "attempt the setup":** with a sandbox account per provider, the agent could create a test app (for example via Slack manifests or GitHub app manifests), run a real OAuth round-trip, and record the actual consent screen.
 - **Calibration:** keep a small set of developer-verified ratings as an eval set for the rubric. Add community signals ("it took us 19 days") as a separate evidence class.
 - **Library calibration:** the 12 library guides were generated before the final rubric wording (minimum-path scoring, nominal fees, verification waits). They were corrected by the recorded editorial pass rather than regenerated, because the API credits ran out. Spotify and Workday were planned but not generated for the same reason.
-- **Hosted storage:** with `KV_REST_API_URL`/`KV_REST_API_TOKEN` set (Vercel KV or Upstash), live-generated guides are stored in Redis and their share links survive cold starts. Without KV, Vercel writes them to the function's temporary disk, and the finished guide is also streamed to the browser so that visitor's page and Markdown export keep working. A production version would add a review queue before live guides join the library.
+- **Hosted storage (a deliberate choice):** the hosted demo has no database, to keep the submission to one service and no extra credentials. A live-generated guide is shown in full to the person who ran it, who can copy its link, Markdown or PDF to share it. The link itself isn't permanent: Vercel keeps the guide only on the function's temporary disk, so it can disappear after a cold start, and the page says so. The 13 library guides are always available. Persistence is built in, though: set `KV_REST_API_URL`/`KV_REST_API_TOKEN` (Vercel KV or Upstash) and live guides and their links survive cold starts, with no code change. A production version would add a review queue before live guides join the library.
 - **Demo limits:** runs on the server's key get a per-IP hourly limit and a global daily cap (counted in KV when configured, otherwise per instance). Runs on a visitor's own key get a looser per-IP limit. Concurrency is capped. There's no auth.
 - **Probes on templated URLs:** per-tenant URLs such as `https://{shop}.myshopify.com/...` can't be tested without a real customer instance, so they are marked *not probed* and can't back a "tested" claim. Microsoft's `{tenant}` is probed at the documented multi-tenant value `common`.
 
