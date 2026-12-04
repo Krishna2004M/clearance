@@ -114,6 +114,7 @@ document.addEventListener('click', (e) => {
 window.addEventListener('popstate', render);
 
 let activeStream = null;
+let stopRun = null; // stops the current run's clock and hints, so an old run never writes into a new one
 async function render() {
   if (activeStream && !location.pathname.startsWith('/generate')) { activeStream.close(); activeStream = null; }
   const p = location.pathname;
@@ -462,9 +463,9 @@ function viewGenerate(initial, force, rerunSlug = '') {
       <details class="keybox" id="keybox">
         <summary><b>Use your own API key</b> <span class="muted small" id="keyopt">(optional)</span></summary>
         <p class="keyalert" id="keyalert" role="alert" hidden></p>
-        <label for="apikey" class="muted small">Anthropic (<code>sk-ant-…</code>), OpenAI (<code>sk-…</code>) or OpenRouter (<code>sk-or-…</code>)</label>
-        <div class="key-row"><input type="password" id="apikey" placeholder="sk-…" autocomplete="off" spellcheck="false" /><label class="remember small"><input type="checkbox" id="remember" /> Remember in this browser</label></div>
-        <p class="small muted"><span id="keynote"></span> Your key is used only for this run: sent to this server over HTTPS, then to the model provider. It's never stored on the server or written into guides. An Anthropic key runs Claude Opus 5.5; an OpenAI or OpenRouter key runs GPT-5.5.</p>
+        <label for="apikey" class="muted small">Anthropic (<code>sk-ant-…</code>), OpenAI (<code>sk-…</code>), OpenRouter (<code>sk-or-…</code>) or Google Gemini (<code>AIza…</code>)</label>
+        <div class="key-row"><input type="password" id="apikey" placeholder="sk-… or AIza…" autocomplete="off" spellcheck="false" /><label class="remember small"><input type="checkbox" id="remember" /> Remember in this browser</label></div>
+        <p class="small muted"><span id="keynote"></span> Your key is used only for this run: sent to this server over HTTPS, then to the model provider. It's never stored on the server or written into guides. An Anthropic key researches with Claude Sonnet 5.5 and writes with Claude Opus 5.5; an OpenAI or OpenRouter key runs GPT-5.5; a Google key runs Gemini with Google Search.</p>
       </details>
       <div id="run"></div>
     </div>`;
@@ -492,7 +493,7 @@ function viewGenerate(initial, force, rerunSlug = '') {
   // Wait for the config before an auto-started run, or a server-key demo would ask for a key.
   const configReady = CONFIG.then((c) => {
     serverReady = !!(c.server_key && c.server_key_ok !== false);
-    const model = c.provider === 'anthropic' ? 'Claude Opus 5.5' : 'GPT-5.5';
+    const model = { anthropic: 'Claude Sonnet 5.5 + Opus 5.5', google: 'Gemini' }[c.provider] || 'GPT-5.5';
     if (serverReady) document.getElementById('keynote').textContent = `This demo runs on its own key (${model}, ${c.server_runs_per_ip_hour} free runs per hour per visitor). Add yours to skip that limit.`;
     else askForKey(c.server_key ? "This demo's API key isn't available right now. Paste your own key to generate a guide." : 'This demo has no API key of its own. Paste your own key to generate a guide.', false);
   }).catch(() => {});
@@ -511,12 +512,17 @@ function viewGenerate(initial, force, rerunSlug = '') {
 
   function run(app, f, slug) {
     activeStream?.close();
+    stopRun?.();
+    stopRun = finish;
     const runEl = document.getElementById('run');
     const t0 = Date.now();
+    let runSlug = slug || '';
+    let progressEl = null;
     runEl.innerHTML = `<div class="stages">${STAGES.map(([k, l, s]) => `<div class="stage" data-s="${k}"><b>${l}</b><span>${s}</span></div>`).join('')}</div><div class="log" id="log"></div><div class="gen-foot"><span id="elapsed">0s</span><span id="counts"></span></div>`;
     const log = document.getElementById('log');
+    const elapsedEl = document.getElementById('elapsed');
     const counts = { search: 0, read: 0, probe: 0 };
-    const tick = setInterval(() => { const el = document.getElementById('elapsed'); if (el) el.textContent = `${Math.round((Date.now() - t0) / 1000)}s elapsed`; else clearInterval(tick); }, 1000);
+    const tick = setInterval(() => { if (!elapsedEl.isConnected) return finish(); elapsedEl.textContent = `${Math.round((Date.now() - t0) / 1000)}s elapsed`; }, 1000);
     const row = (icon, html, cls = '') => {
       const secs = Math.round((Date.now() - t0) / 1000);
       log.insertAdjacentHTML('beforeend', `<div class="log-row ${cls}"><span class="t">${secs}s</span><span>${icon}</span><span class="msg">${html}</span></div>`);
@@ -537,7 +543,7 @@ function viewGenerate(initial, force, rerunSlug = '') {
     };
     let hint = 0, curStage = 'research';
     const beat = setInterval(() => {
-      if (!document.getElementById('log')) return finish();
+      if (!log.isConnected) return finish();
       const list = HINTS[curStage] || HINTS.write;
       if (Date.now() - lastEvent > 14000) { row('…', esc(list[hint++ % list.length])); lastEvent = Date.now(); }
     }, 2000);
@@ -547,20 +553,35 @@ function viewGenerate(initial, force, rerunSlug = '') {
     if (key) { try { sessionStorage.setItem(KEY_STORE, key); } catch {} if (remember.checked) store.set(KEY_STORE, key); }
     if (!key && !serverReady) {
       finish();
-      row('✖', 'Add your own Anthropic, OpenAI or OpenRouter API key to run the agent.', 'err');
+      row('✖', 'Add your own Anthropic, OpenAI, OpenRouter or Google API key to run the agent.', 'err');
       askForKey(keyalert.textContent || 'Paste your own API key to generate this guide.');
       return;
     }
     if (key) { keyalert.hidden = true; keybox.classList.remove('attention'); }
     const es = streamEvents('/api/generate', { app, force: !!f, slug: slug || undefined, key: key || undefined }, (e) => onEvent(e), () => {
       finish();
-      row('✖', 'Connection lost. The agent may still be finishing. Check the library in a minute.', 'err');
+      if (!runSlug) return row('✖', 'The connection dropped. The agent may still be finishing on the server: check the library in a few minutes.', 'err');
+      // The run keeps going on the server after a dropped connection: look for the saved guide.
+      row('…', 'The connection dropped. The agent keeps running on the server; checking for the finished guide every 10 seconds…');
+      const until = Date.now() + 4 * 60_000;
+      const poll = async () => {
+        if (!log.isConnected) return;
+        try {
+          const r = await fetch(`/api/guides/${encodeURIComponent(runSlug)}?t=${Date.now()}`);
+          // A re-run replaces an existing guide, so only a newer copy counts.
+          if (r.ok) { const g = await r.json(); if (!f || Date.parse(g.generated_at) > t0 - 60_000) { row('🎉', 'Found the finished guide. Opening…', 'stage-row'); return setTimeout(() => navigate(`/guide/${runSlug}`), 700); } }
+        } catch {}
+        if (Date.now() < until) setTimeout(poll, 10_000);
+        else row('✖', "Couldn't confirm that the guide finished. Check the library in a few minutes, or run it again.", 'err');
+      };
+      setTimeout(poll, 10_000);
     });
     activeStream = es;
     const onEvent = (e) => {
       lastEvent = Date.now();
       if (['done', 'error', 'exists'].includes(e.type)) finish();
       const host = (u) => { try { const x = new URL(u); return x.host + x.pathname; } catch { return u; } };
+      if (e.type === 'start') runSlug = e.slug || runSlug;
       if (e.type === 'start') row('▶', `Starting agent for <b>${esc(e.app)}</b> on ${key ? 'your API key' : "this demo's API key"}`, 'stage-row');
       else if (e.type === 'exists') {
         es.close();
@@ -572,10 +593,16 @@ function viewGenerate(initial, force, rerunSlug = '') {
       else if (e.type === 'read_done' && !e.ok) row('⚠️', `Couldn't read <code>${esc(host(e.url))}</code> (HTTP ${e.status || 'error'}). Moving on`);
       else if (e.type === 'probe') { counts.probe++; row(e.ok ? '✅' : '⚠️', `<b>${esc(e.id)} ${esc(e.kind.replace(/_/g, ' '))}:</b> ${esc(e.summary)}`); }
       else if (e.type === 'note') row('ℹ️', esc(e.message));
+      else if (e.type === 'progress') {
+        // One row that updates in place while the guide is drafted.
+        const text = `Drafting the guide: about ${Number(e.words).toLocaleString()} words written`;
+        if (!progressEl) { row('✍️', esc(text)); progressEl = log.lastElementChild; }
+        else { progressEl.querySelector('.msg').textContent = text; progressEl.querySelector('.t').textContent = `${Math.round((Date.now() - t0) / 1000)}s`; }
+      }
       else if (e.type === 'done') {
         es.close();
         document.querySelectorAll('.stage').forEach((el) => (el.className = 'stage done'));
-        row('🎉', `Guide ready in ${e.seconds}s. Opening…`, 'stage-row');
+        row('🎉', `Guide ready in ${e.seconds}s${e.cost_usd ? ` · model cost ${e.cost_usd < 0.01 ? '<$0.01' : `$${Number(e.cost_usd).toFixed(2)}`}` : ''}. Opening…`, 'stage-row');
         try { sessionStorage.setItem(`clearance.guide.${e.slug}`, JSON.stringify({ guide: e.guide, markdown: e.markdown })); } catch {}
         setTimeout(() => navigate(`/guide/${e.slug}`), 900);
       } else if (e.type === 'error') {

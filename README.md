@@ -7,13 +7,15 @@
 ### Try the live agent
 1. Open **Generate** and type a company or app name, or paste its website. Which key runs the agent depends on the deployment:
    - **Demo key works:** if the deployment has a server-side key (`ANTHROPIC_API_KEY`), the agent runs on it, within a small per-visitor hourly limit and a daily cap. Nothing to paste.
-   - **Your own key, any time:** open **Use your own API key** and paste an **Anthropic** (`sk-ant-…`), **OpenAI** (`sk-…`) or **OpenRouter** (`sk-or-…`) key to run on it instead and skip the demo limits.
+   - **Your own key, any time:** open **Use your own API key** and paste an **Anthropic** (`sk-ant-…`), **OpenAI** (`sk-…`), **OpenRouter** (`sk-or-…`) or **Google Gemini** (`AIza…`) key to run on it instead and skip the demo limits.
    - **Demo key unavailable:** if there's no server key, or it runs out of credits, is rejected, is rate-limited or hits its caps, the page says so and asks for your key. A demo key that failed is parked (30 minutes, or 2 for a rate limit), so later visitors are asked up front instead of waiting for the same failure.
 
    A pasted key is used for that run only: it goes to the server over HTTPS and then to the model provider, and is never stored or written into guides.
 2. Enter any app name or website, including apps outside the library, and watch it research, test, write and score in about 2 minutes.
 
-Anthropic keys run Claude Opus 5.5 for research and writing, with Claude's server-side web search plus the agent's own SSRF-guarded `fetch_page` tool. OpenAI/OpenRouter keys run GPT-5.5 with web search (OpenAI's `gpt-5-search-api`, or OpenRouter's web plugin). The key needs credits.
+Anthropic keys research with Claude Sonnet 5.5 and write the guide with Claude Opus 5.5, using Claude's server-side web search plus the agent's own SSRF-guarded `fetch_page` tool. OpenAI/OpenRouter keys run GPT-5.5 with web search (OpenAI's `gpt-5-search-api`, or OpenRouter's web plugin). Google AI Studio keys run Gemini (`gemini-flash-latest`) through Google's OpenAI-compatible endpoint, with Grounding with Google Search for web search. The key needs credits or free-tier quota.
+
+**Run time and cost (Claude):** research is the expensive part, because every research turn re-sends the pages and search results read so far. So research runs on Sonnet (half Opus's price), reads at most 6 pages of 10k characters and 4 searches, and stops at a hard research spending cap (`RESEARCH_BUDGET_USD`, default $0.35). Opus writes the guide and streams progress to the page. A run's model cost is shown when it finishes.
 
 ### Run locally
 ```bash
@@ -24,8 +26,9 @@ npm start                      # http://localhost:3344
 npm run build:library          # (re)generate the library with the same agent (needs a key in .env)
 npm run editorial              # apply the recorded human review pass
 npm run normalize              # re-apply current evidence/confidence rules to stored guides, then bundle
-npm test                       # 39 offline tests: mock Claude + mock KV, no key, no cost
-# Optional env: CLAUDE_MODEL (default claude-opus-5-5), RESEARCH_MODEL / WRITER_MODEL (default openai/gpt-5.5), SEARCH_MODEL
+npm test                       # 44 offline tests: mock Claude, Gemini and KV, no key, no cost
+# Optional env: CLAUDE_RESEARCH_MODEL (claude-sonnet-5-5), CLAUDE_WRITER_MODEL (claude-opus-5-5), CLAUDE_MODEL (sets both),
+#   RESEARCH_BUDGET_USD (0.35), GEMINI_MODEL / GEMINI_WRITER_MODEL (gemini-flash-latest), RESEARCH_MODEL / WRITER_MODEL (openai/gpt-5.5), SEARCH_MODEL
 # Spend guards for the server key: SERVER_RUNS_PER_IP_HOUR (3), SERVER_RUNS_PER_DAY (25)
 # Persistence: KV_REST_API_URL + KV_REST_API_TOKEN (Vercel KV / Upstash) keep generated guides across instances
 ```
@@ -112,7 +115,7 @@ Research ──► Test ──► Write ──► Score
 
 ## 7. Edge cases and how they're tested
 
-`npm test` runs 39 tests offline in about 10 seconds. Claude and Vercel KV are replaced by local mock servers, and the tests never read `.env`, so they need no key and cost nothing.
+`npm test` runs 44 tests offline in about 10 seconds. Claude and Vercel KV are replaced by local mock servers, and the tests never read `.env`, so they need no key and cost nothing.
 
 | Area | What can go wrong | What happens |
 |---|---|---|
@@ -122,6 +125,8 @@ Research ──► Test ──► Write ──► Score
 | Input | Empty, junk key, made-up product, name in another script, URL | Rejected before any cost, stopped before writing, or given a real slug from the product found. |
 | Spend | Repeat visitors, many visitors, two people asking for the same app | Per-visitor hourly limit and a global daily cap on the server key; concurrent requests for one app share a single run. |
 | Keys | Demo key out of credits, rejected or rate-limited; visitor's key rejected | The page asks for the visitor's own key; a failed demo key is parked so later runs ask up front with no model call. A failing visitor key is reported as theirs, not the demo's. |
+| Run | Connection drops mid-run; a run that keeps reading | The server keeps going and saves the guide; the page checks for it every 10 seconds for 4 minutes and opens it. Research stops at a spending cap; the writer streams progress so the connection never sits idle. |
+| Providers | Google AI Studio key (`AIza…`), bad Google key, used-up Gemini quota | Runs on Gemini with Google Search; a bad key or quota is a clear key error, tested against a local stand-in for Google. |
 | Storage | KV down or not configured | Falls back to disk and in-memory counters; on the hosted demo, live guides show a note to download the Markdown or PDF, since their link isn't permanent. |
 | Safety | `fetch_page` pointed at localhost, cloud metadata or `file://` | Blocked by the SSRF guard. |
 | Evidence | Fake refs, broken sources, templated probe URLs | Refs are dropped and labels downgraded; templated URLs are "not probed". |
@@ -143,7 +148,7 @@ Not covered by automated tests: real provider behaviour (only a live run shows i
 ```
 server.js              HTTP server + Vercel entry: API, streamed live generation, SPA shell
 lib/agent.js           Research → Test → Write → Score pipeline + prompts
-lib/llm.js             Chat Completions client for OpenAI or OpenRouter (key per run)
+lib/llm.js             Chat Completions client for OpenAI, OpenRouter or Google Gemini (key per run)
 lib/claude.js          Claude provider (Anthropic SDK): research loop (web search + fetch_page), JSON writer
 lib/store.js           Guide storage (Vercel KV / Upstash, else disk) and spend counters
 lib/schema.js          Strict JSON schemas (research findings, guide)

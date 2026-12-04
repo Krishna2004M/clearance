@@ -90,7 +90,7 @@ const inflight = new Map(); // slug -> { events: [], clients: Set<res> }
 // which is why the daily cap (not per-IP) is the real spend backstop.
 const clientIp = (req) => String(req.headers['x-vercel-forwarded-for'] || req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || 'unknown';
 // Keys look like sk-…, sk-ant-…, sk-or-…; anything else is a paste mistake, not a key to send upstream.
-const KEY_RE = /^sk-[A-Za-z0-9_-]{16,}$/;
+const KEY_RE = /^(sk-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{30,})$/; // OpenAI-style or Google AI Studio keys
 
 // The demo's own key can stop working (out of credits, revoked, rate-limited). When a run on it
 // fails for one of those reasons, park it for a while so the page asks visitors for their own key
@@ -98,7 +98,7 @@ const KEY_RE = /^sk-[A-Za-z0-9_-]{16,}$/;
 let serverKeyDown = null; // { reason: 'auth' | 'credits' | 'rate', until }
 const PARK_MS = { auth: 30 * 60_000, credits: 30 * 60_000, rate: 2 * 60_000 };
 const serverKeyOk = () => !!config.llm && !(serverKeyDown && serverKeyDown.until > Date.now());
-const OWN_KEY = 'Add your own Anthropic, OpenAI or OpenRouter API key and press Generate to run it now.';
+const OWN_KEY = 'Add your own Anthropic, OpenAI, OpenRouter or Google API key and press Generate to run it now.';
 function needKeyMessage(reason) {
   if (reason === 'credits') return `This demo's API key is out of credits. ${OWN_KEY}`;
   if (reason === 'auth') return `This demo's API key isn't working right now. ${OWN_KEY}`;
@@ -127,7 +127,7 @@ async function handleGenerate(req, res, url) {
   const ownLlm = llmFromKey(body.key);
   const llm = ownLlm || (serverKeyOk() ? config.llm : null);
   if (!app) return json(res, 400, { error: 'Enter an app name or website.' });
-  if (ownLlm && !KEY_RE.test(ownLlm.apiKey)) return json(res, 400, { error: "That doesn't look like an API key. Anthropic keys start with sk-ant-, OpenAI keys with sk-, OpenRouter keys with sk-or-." });
+  if (ownLlm && !KEY_RE.test(ownLlm.apiKey)) return json(res, 400, { error: "That doesn't look like an API key. Anthropic keys start with sk-ant-, OpenAI keys with sk-, OpenRouter keys with sk-or-, Google keys with AIza." });
   // A re-run from a guide page passes its slug, so it replaces that guide rather than
   // creating a second one under whatever slug the app name maps to.
   const wanted = String(body.slug || url.searchParams.get('slug') || '');
@@ -199,7 +199,7 @@ async function handleGenerate(req, res, url) {
         console.error('save failed', e.message);
       }
       // Ship the guide with the event: on serverless hosts the next request may hit another instance.
-      emit({ type: 'done', slug: doc.slug, seconds: doc.generation_seconds, guide: doc, markdown: toMarkdown(doc) });
+      emit({ type: 'done', slug: doc.slug, seconds: doc.generation_seconds, cost_usd: doc.cost_usd, guide: doc, markdown: toMarkdown(doc) });
     })
     .catch((e) => {
       if (!e.keyProblem) return emit({ type: 'error', message: e.message });

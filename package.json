@@ -13,7 +13,7 @@
     "editorial": "node scripts/editorial.js && node scripts/bundle-data.js",
     "bundle": "node scripts/bundle-data.js",
     "normalize": "node scripts/normalize-library.js && node scripts/bundle-data.js",
-    "test": "node --test --test-concurrency=1 test/unit.test.js test/claude.test.js test/fallbacks.test.js test/server.test.js"
+    "test": "node --test --test-concurrency=1 test/unit.test.js test/claude.test.js test/fallbacks.test.js test/google.test.js test/server.test.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0"

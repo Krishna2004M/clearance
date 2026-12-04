@@ -148,3 +148,37 @@ test('a product the agent cannot identify stops before writing', async () => {
   };
   await assert.rejects(generateGuide('asdfghjkl', () => {}, { llm }), /Couldn't identify "asdfghjkl"/);
 });
+
+test('cost and speed: research runs on Sonnet, the guide is written by Opus with live progress', async () => {
+  const events = [];
+  const models = [];
+  respond = (body) => {
+    models.push([isWriter(body) ? 'writer' : 'research', body.model]);
+    if (isWriter(body)) return { content: [text(GUIDE)] };
+    const turns = body.messages.filter((m) => m.role === 'assistant').length;
+    return turns === 0 ? { content: [...search('s', 'q'), ...search('s2', 'q2'), fetchCall('f1', 'https://docs.acme.invalid/a'), fetchCall('f2', 'https://docs.acme.invalid/b'), fetchCall('f3', 'https://docs.acme.invalid/c')], stop_reason: 'tool_use' } : { content: [text(FINDINGS)] };
+  };
+  const doc = await generateGuide('Acme CRM', (e) => events.push(e), { llm });
+  assert.ok(models.filter(([s]) => s === 'research').every(([, m]) => m === 'claude-sonnet-5-5'));
+  assert.deepEqual(models.filter(([s]) => s === 'writer').map(([, m]) => m), ['claude-opus-5-5']);
+  assert.equal(doc.models.research, 'claude-sonnet-5-5');
+  assert.equal(doc.models.writer, 'claude-opus-5-5');
+  assert.ok(events.some((e) => e.type === 'progress' && e.words > 0), 'the writer reports drafting progress');
+});
+
+test('cost cap: once research spending passes the cap, the agent stops reading and answers', async () => {
+  const events = [];
+  let call = 0;
+  respond = () => {
+    call++;
+    // The second turn reports a lot of tokens, so the run crosses the cap there.
+    if (call === 1) return { content: [fetchCall('f1', 'https://docs.acme.invalid/a')], stop_reason: 'tool_use' };
+    if (call === 2) return { content: [fetchCall('f2', 'https://docs.acme.invalid/b')], stop_reason: 'tool_use', usage: { input_tokens: 400_000 } };
+    return { content: [text(FINDINGS)] };
+  };
+  const r = await claudeResearch('Acme', (e) => events.push(e), { usd: 0, llm }, { ...opts, maxFetches: 6, minSearches: 0 });
+  assert.equal(r.stats.fetches, 1, 'the second read was refused by the cap');
+  assert.ok(events.some((e) => e.type === 'note' && /spending cap/.test(e.message)));
+  const toolResult = mock.requests.at(-1).body.messages.at(-1).content.find((c) => c.type === 'tool_result');
+  assert.match(toolResult.content, /budget exhausted/);
+});
